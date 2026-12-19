@@ -39,7 +39,7 @@ type BottomTab = "explore" | "home" | "shop";
 const DRAWER_LINKS = [
   { label: "Shop All Archive", tag: "00", href: "/shop", note: "Search, Filter & Sort Catalog" },
   { label: "3D Showroom", tag: "01", href: "#showroom", note: "Interactive Garment Rack" },
-  { label: "Street Lookbook", tag: "02", href: "#lookbook", note: "Nairobi Edition Visuals" },
+  { label: "Runway / Studio", tag: "01", href: "/explore", note: "Model Lookbook & Social Motion" },
   { label: "Nairobi Edition", tag: "03", href: "#nairobi-edition", note: "300 GSM Heavy Boxy Tees" },
   { label: "Campaign Film", tag: "04", href: "#campaign", note: "Drop 01 Motion" },
   { label: "047 Jerseys", tag: "05", href: "#jersey", note: "Jacquard Striped Kits" },
@@ -621,7 +621,7 @@ export function SiteNavigation() {
             href="/explore"
             active={activeTab === "explore"}
             prefersReduced={Boolean(prefersReduced)}
-            onClick={() => navigateTo("#lookbook")}
+            onClick={() => navigateTo("/explore")}
             icon={<StreetExploreIcon className="h-[19px] w-[19px]" />}
           />
           <BottomNavLink

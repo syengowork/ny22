@@ -18,7 +18,7 @@ const SHOP_LINKS = [
 ];
 
 const EDITORIAL_LINKS = [
-  { label: "Street Lookbook", href: "/#lookbook" },
+  { label: "Runway / Studio", href: "/explore" },
   { label: "Campaign Film", href: "/#campaign" },
   { label: "047 Essentials", href: "/#essentials" },
   {
