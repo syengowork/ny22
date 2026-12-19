@@ -1,0 +1,143 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 385" role="img" aria-labelledby="ny-logo-title">
+  <title id="ny-logo-title">Nairobi Yetu</title>
+  <defs>
+    <linearGradient id="ny-chrome" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="var(--ny-rim-hi, #e2e2e0)" />
+      <stop offset="50%" stop-color="var(--ny-rim-mid, #9e9e9c)" />
+      <stop offset="100%" stop-color="var(--ny-rim-lo, #d4d4d2)" />
+    </linearGradient>
+    <style>
+      .ny-body {
+        fill: var(--ny-fill, #141413);
+        stroke: var(--ny-stroke, url(#ny-chrome));
+        stroke-width: 2.2;
+        stroke-linejoin: round;
+        stroke-miterlimit: 2;
+        fill-rule: evenodd;
+      }
+      .ny-inline {
+        fill: none;
+        stroke: var(--ny-inline, #bdbdba);
+        stroke-width: 1.4;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        opacity: 0.72;
+      }
+      .ny-star-facet {
+        fill: none;
+        stroke: var(--ny-inline, #8f8f8d);
+        stroke-width: 1;
+        opacity: 0.45;
+      }
+      .ny-script-rim {
+        fill: none;
+        stroke: var(--ny-stroke, url(#ny-chrome));
+        stroke-width: 7.5;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      .ny-script-core {
+        fill: none;
+        stroke: var(--ny-fill, #141413);
+        stroke-width: 4;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      .ny-emblem-ring {
+        fill: var(--ny-fill, #141413);
+        stroke: var(--ny-stroke, url(#ny-chrome));
+        stroke-width: 1.8;
+      }
+      .ny-emblem-mark {
+        fill: none;
+        stroke: var(--ny-inline, #cfcfcd);
+        stroke-width: 1.3;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+    </style>
+  </defs>
+
+  
+  <g id="stars">
+    <g id="star-left">
+      <polygon class="ny-body" points="144,55 153.6,84.7 184.9,84.7 159.6,103.1 169.3,132.8 144,114.4 118.7,132.8 128.4,103.1 103.1,84.7 134.4,84.7" />
+      <polygon class="ny-star-facet" points="144,64 151.3,86.7 175.2,86.7 155.9,100.7 163.3,123.4 144,109.4 124.7,123.4 132.1,100.7 112.8,86.7 136.7,86.7" />
+    </g>
+    <g id="star-center">
+      <polygon class="ny-body" points="350,14 362.6,52.7 403.3,52.7 370.4,76.6 382.9,115.3 350,91.4 317.1,115.3 329.6,76.6 296.7,52.7 337.4,52.7" />
+      <polygon class="ny-star-facet" points="350,24.5 359.8,54.8 391.7,54.8 365.9,73.5 375.8,103.8 350,85.1 324.2,103.8 334.1,73.5 308.3,54.8 340.2,54.8" />
+    </g>
+    <g id="star-right">
+      <polygon class="ny-body" points="556,55 565.6,84.7 596.9,84.7 571.6,103.1 581.3,132.8 556,114.4 530.7,132.8 540.4,103.1 515.1,84.7 546.4,84.7" />
+      <polygon class="ny-star-facet" points="556,64 563.3,86.7 587.2,86.7 567.9,100.7 575.3,123.4 556,109.4 536.7,123.4 544.1,100.7 524.8,86.7 548.7,86.7" />
+    </g>
+  </g>
+
+  
+  <g id="wordmark-nairobi">
+    
+    <g id="letter-n">
+      <path class="ny-body" d="M26 180 H54 L115 292 V198 C115 186 112 183 102 182 V180 H136 V182 C126 183 123 186 123 198 V328 L114 330 L49 211 V334 C49 343 52 345 62 343 V346 L26 355 V352 C36 349 41 344 41 334 V196 C41 185 37 183 26 182 Z" />
+      <path class="ny-inline" d="M46 188 L116 316 M45 220 V340" />
+    </g>
+
+    
+    <g id="letter-a">
+      <path class="ny-body" d="M194 178 H200 L234 294 C237 302 240 304 244 304 V306 L201 311 V309 C211 307 215 304 213 296 L206 264 L167 267 L156 306 C154 313 158 315 167 314 V317 L133 324 V321 C141 319 144 315 147 307 Z M191 204 L170 260 L204 257 Z" />
+      <path class="ny-inline" d="M198 192 L225 300" />
+    </g>
+
+    
+    <g id="letter-i-1">
+      <path class="ny-body" d="M250 180 H298 V182 C287 183 283.5 187 283.5 197 V289 C283.5 299 287 301 299 300 V302.5 L249 306.5 V304 C261 303 264.5 300 264.5 290 V197 C264.5 187 261 183 250 182 Z" />
+      <path class="ny-inline" d="M274 189 V296" />
+    </g>
+
+    
+    <g id="letter-r">
+      <path class="ny-body" d="M306 180 H362 C386 180 397 193 397 210 C397 225 387 235 371 238 C387 251 404 287 426 303 V305 L403 303 C386 287 370 253 352 240 H339 V287 C339 297 343 299 356 299 V301 H304 V299 C317 299 321 297 321 287 V197 C321 187 317 183 306 182 Z M339 187 V232 H360 C373 232 379 222 379 210 C379 196 372 187 359 187 Z" />
+      <path class="ny-inline" d="M330 189 V292 M366 184 C382 187 389 198 389 210 C389 222 381 231 367 234 M362 241 C378 254 393 282 411 298" />
+    </g>
+
+    
+    <g id="letter-o" transform="rotate(-4 484.5 245.5)">
+      <path class="ny-body" d="M484.5 178 A47.5 67.5 0 1 0 484.5 313 A47.5 67.5 0 1 0 484.5 178 Z M484.5 186 A27.5 59.5 0 1 1 484.5 305 A27.5 59.5 0 1 1 484.5 186 Z" />
+      <path class="ny-inline" d="M460 190 C444 214 444 277 460 301 M509 190 C525 214 525 277 509 301" />
+    </g>
+
+    
+    <g id="letter-b">
+      <path class="ny-body" d="M536 180 H588 C612 180 623 194 623 213 C623 231 611 244 594 249 C617 254 631 271 631 294 C631 321 616 336 594 333 L536 320 V317 C547 318 553 313 553 301 V197 C553 186 547 183 536 182 Z M570 187 V243 H584 C597 242 605 229 605 213 C605 198 598 187 585 187 Z M570 253 V319 L588 323 C603 324 613 314 613 292 C613 268 605 253 588 253 Z" />
+      <path class="ny-inline" d="M561.5 189 V317 M594 185 C610 190 615 204 614 216 C613 229 606 240 594 245 M596 254 C616 260 624 278 623 295 C622 313 612 325 596 328" />
+    </g>
+
+    
+    <g id="letter-i-2">
+      <path class="ny-body" d="M632 180 H674 V182 C666 183 663.5 187 663.5 197 V334 C663.5 344 666 349 674 352 V355 L634 343 V340 C643 342 646.5 339 646.5 329 V197 C646.5 187 643 183 632 182 Z" />
+      <path class="ny-inline" d="M655 189 V340" />
+    </g>
+  </g>
+
+  
+  <g id="wordmark-yetu">
+    <g class="ny-script-rim">
+      <path d="M291 327 C284 337 277 347 282 350 C288 353 303 339 313 327 C305 343 292 365 280 370 C274 372 273 365 281 359 C292 351 307 346 318 343" />
+      <path d="M321 344 C334 342 349 334 349 328 C349 324 340 325 332 332 C322 341 319 351 327 354 C335 356 346 350 354 344" />
+      <path d="M383 315 C375 327 362 344 358 351 C356 354 364 355 377 346 M358 327 L388 324" />
+      <path d="M396 327 C390 337 383 347 387 351 C391 354 406 341 417 327 C411 337 404 348 408 351 C412 354 421 348 428 342" />
+    </g>
+    <g class="ny-script-core">
+      <path d="M291 327 C284 337 277 347 282 350 C288 353 303 339 313 327 C305 343 292 365 280 370 C274 372 273 365 281 359 C292 351 307 346 318 343" />
+      <path d="M321 344 C334 342 349 334 349 328 C349 324 340 325 332 332 C322 341 319 351 327 354 C335 356 346 350 354 344" />
+      <path d="M383 315 C375 327 362 344 358 351 C356 354 364 355 377 346 M358 327 L388 324" />
+      <path d="M396 327 C390 337 383 347 387 351 C391 354 406 341 417 327 C411 337 404 348 408 351 C412 354 421 348 428 342" />
+    </g>
+  </g>
+
+  
+  <g id="emblem" transform="rotate(-7 449 353)">
+    <ellipse class="ny-emblem-ring" cx="449" cy="353" rx="15" ry="10.5" />
+    <path class="ny-emblem-mark" d="M440 350 C442 348 446 348 446 351 C446 353 442 355 439 357 H446 M451 350 C453 348 457 348 457 351 C457 353 453 355 450 357 H457" />
+  </g>
+</svg>

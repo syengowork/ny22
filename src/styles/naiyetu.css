@@ -1,0 +1,957 @@
+/* ==========================================================================
+   Nairobi Yetu — Unified Obsidian Dark & Raw Bone Light Design System
+   Imported after @import "tailwindcss" in src/app/globals.css
+   ========================================================================== */
+
+:root {
+  color-scheme: dark;
+
+  /* Core Obsidian Dark Palette (Default) */
+  --ny-black: #0a0a0c;
+  --ny-bone: #f2f0ea;
+  --ny-white: #ffffff;
+  --ny-accent: #c93b32;
+
+  /* Semantic Surfaces & Ink */
+  --bg: #0a0a0c;
+  --fg: #f2f0ea;
+  --fg-strong: #ffffff;
+  --fg-soft: #a1a1aa;
+  --fg-subtle: #6e6e78;
+
+  --ny-surface: #121216;
+  --ny-surface-raised: #19191f;
+  --ny-placeholder-from: #18181d;
+  --ny-placeholder-to: #101014;
+  --ny-line: rgba(255, 255, 255, 0.12);
+  --ny-line-strong: rgba(255, 255, 255, 0.24);
+  --ny-swatch-ring: rgba(255, 255, 255, 0.28);
+  --ny-scrollbar-thumb: rgba(255, 255, 255, 0.25);
+  --ny-scrollbar-track: #0a0a0c;
+
+  /* Glass, Header, Drawers & Overlays */
+  --ny-glass: rgba(12, 12, 15, 0.78);
+  --ny-glass-solid: rgba(12, 12, 15, 0.94);
+  --ny-header-top-grad: linear-gradient(180deg, rgba(10, 10, 12, 0.72) 0%, rgba(10, 10, 12, 0) 100%);
+  --ny-shadow-float: 0 20px 48px -16px rgba(0, 0, 0, 0.62);
+
+  /* Photo Overlays & Quick-Add Tray */
+  --ny-badge-bg: rgba(10, 10, 12, 0.72);
+  --ny-badge-fg: rgba(255, 255, 255, 0.92);
+  --ny-badge-border: rgba(255, 255, 255, 0.14);
+  --ny-tray-bg: rgba(12, 12, 15, 0.92);
+  --ny-tray-fg: #f4f3ef;
+  --ny-tray-muted: #9b9ba4;
+  --ny-tray-btn-bg: rgba(255, 255, 255, 0.12);
+  --ny-tray-active-bg: #ffffff;
+  --ny-tray-active-fg: #0a0a0c;
+
+  /* 3D Showroom Cyclorama & Keystone */
+  --ny-hero-bg: #0a0a0c;
+  --ny-hero-vignette: radial-gradient(
+    ellipse 74% 58% at 50% 42%,
+    rgba(255, 250, 242, 0.105) 0%,
+    rgba(16, 16, 20, 0.4) 54%,
+    rgba(6, 6, 8, 0.96) 100%
+  );
+  --ny-hero-floor: radial-gradient(
+    ellipse 68% 58% at 50% 100%,
+    rgba(255, 255, 255, 0.055) 0%,
+    rgba(0, 0, 0, 0) 72%
+  );
+  --ny-hero-watermark-opacity: 0.09;
+  --ny-keystone-bg: radial-gradient(circle at 50% 45%, #17171d 0%, #0a0a0c 100%);
+
+  /* Typography */
+  --ny-sans: var(--font-ny-sans), "Helvetica Neue", Arial, system-ui, sans-serif;
+  --ny-display: var(--font-ny-display), var(--ny-sans);
+
+  /* Fluid Type Scale */
+  --fs-display: clamp(1.35rem, 1.4vw + 0.9rem, 2.25rem);
+  --fs-section: clamp(1.125rem, 1.1vw + 0.75rem, 1.75rem);
+  --fs-body: clamp(0.875rem, 0.25vw + 0.8rem, 1rem);
+  --fs-cap: clamp(0.625rem, 0.15vw + 0.56rem, 0.72rem);
+
+  /* Fluid Layout, Header & Safe-Area Ergonomics */
+  --ny-gutter: clamp(16px, 3.6vw, 48px);
+  --ny-section-y: clamp(64px, 8.5vw, 136px);
+  --ny-topbar-h: 58px;
+  --ny-safe-top: env(safe-area-inset-top, 0px);
+  --ny-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --ny-bottom-nav-h: 60px;
+  --ny-bottom-nav-offset: calc(var(--ny-bottom-nav-h) + var(--ny-safe-bottom) + 14px);
+
+  /* Motion Curves */
+  --ny-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ny-ease-io: cubic-bezier(0.65, 0, 0.35, 1);
+}
+
+@media (min-width: 1024px) {
+  :root {
+    --ny-topbar-h: 72px;
+    --ny-bottom-nav-offset: 0px;
+  }
+}
+
+/* Raw Bone Editorial Light Theme (toggled via html[data-theme="light"]) */
+html[data-theme="light"] {
+  color-scheme: light;
+
+  --bg: #f2f0ea;
+  --fg: #141417;
+  --fg-strong: #0a0a0c;
+  --fg-soft: #52525b;
+  --fg-subtle: #767680;
+
+  --ny-surface: #e6e3db;
+  --ny-surface-raised: #dbd7ce;
+  --ny-placeholder-from: #e9e6de;
+  --ny-placeholder-to: #dedad0;
+  --ny-line: rgba(17, 17, 20, 0.12);
+  --ny-line-strong: rgba(17, 17, 20, 0.24);
+  --ny-swatch-ring: rgba(17, 17, 20, 0.24);
+  --ny-scrollbar-thumb: rgba(17, 17, 20, 0.28);
+  --ny-scrollbar-track: #f2f0ea;
+
+  --ny-glass: rgba(242, 240, 234, 0.84);
+  --ny-glass-solid: rgba(242, 240, 234, 0.96);
+  --ny-header-top-grad: linear-gradient(180deg, rgba(242, 240, 234, 0.82) 0%, rgba(242, 240, 234, 0) 100%);
+  --ny-shadow-float: 0 20px 44px -18px rgba(17, 17, 20, 0.22);
+
+  --ny-badge-bg: rgba(244, 242, 236, 0.88);
+  --ny-badge-fg: #111114;
+  --ny-badge-border: rgba(17, 17, 20, 0.14);
+  --ny-tray-bg: rgba(244, 242, 236, 0.94);
+  --ny-tray-fg: #111114;
+  --ny-tray-muted: #5b5b64;
+  --ny-tray-btn-bg: rgba(17, 17, 20, 0.08);
+  --ny-tray-active-bg: #111114;
+  --ny-tray-active-fg: #f2f0ea;
+
+  --ny-hero-bg: #ebe8e0;
+  --ny-hero-vignette: radial-gradient(
+    ellipse 76% 60% at 50% 40%,
+    rgba(255, 255, 255, 0.84) 0%,
+    rgba(235, 232, 224, 0.42) 56%,
+    rgba(212, 207, 195, 0.9) 100%
+  );
+  --ny-hero-floor: radial-gradient(
+    ellipse 70% 60% at 50% 100%,
+    rgba(17, 17, 20, 0.085) 0%,
+    rgba(17, 17, 20, 0) 74%
+  );
+  --ny-hero-watermark-opacity: 0.07;
+  --ny-keystone-bg: radial-gradient(circle at 50% 45%, #f7f5f0 0%, #e5e2d9 100%);
+}
+
+@layer base {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    background-color: var(--bg);
+    color: var(--fg);
+    scrollbar-color: var(--ny-scrollbar-thumb) var(--ny-scrollbar-track);
+  }
+
+  /* Lenis Smooth Scroll Contract */
+  html.lenis,
+  html.lenis body {
+    height: auto;
+  }
+
+  .lenis.lenis-smooth {
+    scroll-behavior: auto !important;
+  }
+
+  .lenis.lenis-smooth [data-lenis-prevent] {
+    overscroll-behavior: contain;
+  }
+
+  .lenis.lenis-stopped {
+    overflow: hidden;
+  }
+
+  .lenis.lenis-scrolling iframe {
+    pointer-events: none;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    min-height: 100svh;
+    background-color: var(--bg);
+    color: var(--fg);
+    font-family: var(--ny-sans);
+    font-size: var(--fs-body);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    overflow-x: clip;
+    transition: background-color 0.4s var(--ny-ease-out), color 0.4s var(--ny-ease-out);
+  }
+
+  body.is-locked {
+    overflow: hidden;
+  }
+
+  a,
+  button {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  ::selection {
+    background: var(--fg);
+    color: var(--bg);
+  }
+
+  :focus-visible {
+    outline: 1.5px solid currentColor;
+    outline-offset: 3px;
+  }
+
+  main:focus {
+    outline: none;
+  }
+}
+
+@layer components {
+  /* Offscreen Layout & Paint Skipping (zero visual tradeoff) */
+  .ny-cv-auto {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 760px;
+  }
+
+  /* Accessibility Skip Link */
+  .ny-skip {
+    position: fixed;
+    top: -64px;
+    left: 14px;
+    z-index: 300;
+    padding: 10px 16px;
+    background: var(--fg);
+    color: var(--bg);
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    text-decoration: none;
+    transition: top 0.25s var(--ny-ease-out);
+  }
+
+  .ny-skip:focus {
+    top: calc(12px + var(--ny-safe-top));
+  }
+
+  /* Layout & Typography Helpers */
+  .ny-wrap {
+    width: 100%;
+    max-width: 1480px;
+    margin-inline: auto;
+    padding-inline: var(--ny-gutter);
+  }
+
+  .ny-display {
+    font-family: var(--ny-display);
+  }
+
+  .ny-tnum {
+    font-variant-numeric: lining-nums tabular-nums;
+  }
+
+  /* Shared Theme-Aware Section Surface & Editorial Header */
+  .ny-section {
+    background-color: var(--bg);
+    color: var(--fg);
+    transition: background-color 0.4s var(--ny-ease-out), color 0.4s var(--ny-ease-out);
+  }
+
+  .ny-section-rule {
+    background-color: var(--ny-line-strong);
+  }
+
+  /* Universal Brand Mark Contrast Adaptation (White SVG -> Ink Black in Light Mode) */
+  .ny-brand-mark {
+    transition: filter 0.4s var(--ny-ease-out), opacity 0.4s var(--ny-ease-out);
+  }
+
+  html[data-theme="light"] .ny-brand-mark {
+    filter: brightness(0);
+  }
+
+  /* ========================================================================
+     GLOBAL TOP HEADER, SEARCH CAPSULE, DRAWERS & BOTTOM THUMB NAV
+     ======================================================================== */
+  .ny-header {
+    padding-top: var(--ny-safe-top);
+    color: var(--fg-strong);
+    background: var(--ny-header-top-grad);
+  }
+
+  .ny-header.is-scrolled {
+    background: var(--ny-glass);
+    color: var(--fg);
+    border-bottom: 1px solid var(--ny-line);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+  }
+
+  .ny-header__inner {
+    height: var(--ny-topbar-h);
+  }
+
+  .ny-icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 999px;
+    color: inherit;
+    transition: background-color 0.25s var(--ny-ease-out), transform 0.2s var(--ny-ease-out);
+  }
+
+  .ny-icon-btn:active {
+    transform: scale(0.92);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .ny-icon-btn:hover {
+      background-color: rgba(128, 128, 140, 0.16);
+    }
+  }
+
+  html[data-theme="light"] .ny-theme-eclipse {
+    transform-box: fill-box;
+    transform-origin: center;
+    transform: rotate(180deg);
+  }
+
+  /* Elongating Search Capsule & Popover */
+  .ny-search-capsule.is-open {
+    background: var(--ny-glass-solid);
+    color: var(--fg);
+    border: 1px solid var(--ny-line-strong);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+  }
+
+  .ny-popover {
+    background: var(--ny-glass-solid);
+    color: var(--fg);
+    border: 1px solid var(--ny-line-strong);
+    box-shadow: var(--ny-shadow-float);
+    backdrop-filter: blur(24px);
+    -webkit-backdrop-filter: blur(24px);
+  }
+
+  /* Slide-In Menu & Cart Drawers */
+  .ny-drawer {
+    background: var(--ny-glass-solid);
+    color: var(--fg);
+    border-right: 1px solid var(--ny-line);
+    backdrop-filter: blur(26px);
+    -webkit-backdrop-filter: blur(26px);
+  }
+
+  .ny-drawer--right {
+    border-right: 0;
+    border-left: 1px solid var(--ny-line);
+  }
+
+  /* Ergonomic Bottom Thumb Navigation (Phones -> Flips -> Folds -> iPads -> Dual-Screen) */
+  .ny-bottom-nav {
+    left: 0;
+    right: 0;
+    bottom: 0;
+    padding: 0 12px calc(10px + var(--ny-safe-bottom));
+    pointer-events: none;
+  }
+
+  .ny-bottom-nav__bar {
+    pointer-events: auto;
+    width: 100%;
+    max-width: 420px;
+    min-height: var(--ny-bottom-nav-h);
+    margin-inline: auto;
+    padding: 4px 8px;
+    border-radius: 999px;
+    background: var(--ny-glass);
+    color: var(--fg);
+    border: 1px solid var(--ny-line-strong);
+    box-shadow: var(--ny-shadow-float);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+  }
+
+  @media (min-width: 768px) and (max-width: 1023.98px) {
+    .ny-bottom-nav {
+      padding-bottom: calc(16px + var(--ny-safe-bottom));
+    }
+
+    .ny-bottom-nav__bar {
+      max-width: 360px;
+    }
+  }
+
+  @media (max-height: 540px) and (max-width: 1023.98px) {
+    :root {
+      --ny-topbar-h: 48px;
+      --ny-bottom-nav-h: 48px;
+    }
+
+    .ny-bottom-nav {
+      padding-bottom: calc(6px + var(--ny-safe-bottom));
+    }
+  }
+
+  @media (horizontal-viewport-segments: 2) {
+    .ny-bottom-nav {
+      left: env(viewport-segment-left 1 0, 50%);
+      width: env(viewport-segment-width 1 0, 50%);
+      right: auto;
+    }
+
+    .ny-bottom-nav__bar {
+      max-width: 320px;
+    }
+  }
+
+  /* ========================================================================
+     MINIMALIST DUAL-THEME 3D SHOWROOM STAGE & STUDIO WALL WATERMARK
+     ======================================================================== */
+  .ny-hero-stage {
+    isolation: isolate;
+    height: 100vh;
+    height: 100svh;
+    min-height: min(560px, 100svh);
+    background-color: var(--ny-hero-bg);
+    color: var(--fg);
+    transition: background-color 0.4s var(--ny-ease-out), color 0.4s var(--ny-ease-out);
+  }
+
+  .ny-hero-vignette {
+    background: var(--ny-hero-vignette);
+  }
+
+  .ny-hero-floor-glow {
+    background: var(--ny-hero-floor);
+  }
+
+  .ny-rack-canvas {
+    touch-action: pan-y;
+  }
+
+  .ny-hero-watermark-wrap {
+    align-items: flex-start;
+    padding-top: calc(var(--ny-topbar-h) + var(--ny-safe-top) + 7svh);
+    -webkit-mask-image: radial-gradient(
+      ellipse 88% 74% at 50% 42%,
+      rgba(0, 0, 0, 1) 44%,
+      rgba(0, 0, 0, 0.3) 82%,
+      rgba(0, 0, 0, 0) 100%
+    );
+    mask-image: radial-gradient(
+      ellipse 88% 74% at 50% 42%,
+      rgba(0, 0, 0, 1) 44%,
+      rgba(0, 0, 0, 0.3) 82%,
+      rgba(0, 0, 0, 0) 100%
+    );
+  }
+
+  .ny-hero-watermark {
+    opacity: var(--ny-hero-watermark-opacity);
+    transition: opacity 0.4s var(--ny-ease-out);
+  }
+
+  .ny-hero-watermark__img {
+    width: min(92vw, 440px);
+  }
+
+  @media (min-width: 640px) {
+    .ny-hero-watermark-wrap {
+      align-items: center;
+      padding-top: 0;
+    }
+
+    .ny-hero-watermark__img {
+      width: min(84vw, 760px);
+      transform: translateY(-24px);
+    }
+  }
+
+  @media (min-width: 1024px) {
+    .ny-hero-watermark__img {
+      width: min(76vw, 1060px);
+      transform: translateY(-38px);
+    }
+  }
+
+  /* Landscape phones & flip cover screens: optically center compact watermark */
+  @media (max-height: 540px) {
+    .ny-hero-watermark-wrap {
+      align-items: center;
+      padding-top: 0;
+    }
+
+    .ny-hero-watermark__img {
+      width: min(64vw, 420px);
+      transform: translateY(-8px);
+    }
+  }
+
+  /* Minimalist Editorial Hero Scroll Cue */
+  .ny-scroll-cue {
+    bottom: calc(clamp(16px, 2.4vw, 30px) + var(--ny-bottom-nav-offset));
+    color: var(--fg-soft);
+    transition: color 0.35s var(--ny-ease-out);
+  }
+
+  .ny-scroll-cue:hover,
+  .ny-scroll-cue:focus-visible {
+    color: var(--fg-strong);
+  }
+
+  .ny-scroll-cue__line {
+    position: relative;
+    display: block;
+    width: 1px;
+    height: clamp(28px, 4.4vh, 46px);
+    overflow: hidden;
+    background-color: var(--ny-line-strong);
+  }
+
+  .ny-scroll-cue__line::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      180deg,
+      transparent 0%,
+      var(--fg-strong) 45%,
+      var(--fg-strong) 100%
+    );
+    transform: translateY(-100%);
+    animation: ny-scroll-beam 2.2s var(--ny-ease-io) infinite;
+    will-change: transform;
+  }
+
+  @media (max-height: 540px) {
+    .ny-scroll-cue {
+      bottom: calc(10px + var(--ny-bottom-nav-offset));
+    }
+
+    .ny-scroll-cue__line {
+      height: 22px;
+    }
+  }
+
+  /* ========================================================================
+     SHARED PRODUCT CARDS, BADGES, QUICK-ADD TRAYS & SWATCHES
+     ======================================================================== */
+  .ny-card-media {
+    position: relative;
+    overflow: hidden;
+    background-color: var(--ny-surface);
+  }
+
+  .ny-placeholder-frame {
+    background: linear-gradient(180deg, var(--ny-placeholder-from) 0%, var(--ny-placeholder-to) 100%);
+  }
+
+  .ny-badge {
+    background: var(--ny-badge-bg);
+    color: var(--ny-badge-fg);
+    border: 1px solid var(--ny-badge-border);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+  }
+
+  .ny-touch-pill {
+    background: var(--ny-badge-bg);
+    color: var(--ny-badge-fg);
+    border: 1px solid var(--ny-badge-border);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+  }
+
+  .ny-touch-fab {
+    background: var(--ny-tray-bg);
+    color: var(--ny-tray-fg);
+    border: 1px solid var(--ny-line-strong);
+    box-shadow: var(--ny-shadow-float);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+  }
+
+  .ny-tray-surface {
+    background: var(--ny-tray-bg);
+    color: var(--ny-tray-fg);
+    border-top: 1px solid var(--ny-line);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+  }
+
+  .ny-size-btn {
+    color: var(--ny-tray-fg);
+    transition: background-color 0.2s var(--ny-ease-out), color 0.2s var(--ny-ease-out);
+  }
+
+  .ny-size-btn:hover,
+  .ny-size-btn:focus-visible,
+  .ny-size-btn.is-selected {
+    background-color: var(--ny-tray-active-bg);
+    color: var(--ny-tray-active-fg);
+  }
+
+  .ny-swatch {
+    border: 1px solid var(--ny-swatch-ring);
+  }
+
+  .ny-img-primary,
+  .ny-img-secondary,
+  .ny-lookbook-img {
+    transition: transform 0.7s var(--ny-ease-out), opacity 0.65s var(--ny-ease-out);
+  }
+
+  .ny-img-primary {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  .ny-img-secondary {
+    opacity: 0;
+    transform: scale(1);
+  }
+
+  .ny-card-media.is-alt .ny-img-primary {
+    opacity: 0;
+  }
+
+  .ny-card-media.is-alt .ny-img-secondary {
+    opacity: 1;
+    transform: scale(1.02);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .ny-card-media.has-alt:hover .ny-img-primary {
+      opacity: 0;
+      transform: scale(1.03);
+    }
+
+    .ny-card-media.has-alt:hover .ny-img-secondary {
+      opacity: 1;
+      transform: scale(1.03);
+    }
+
+    .ny-card-media:not(.has-alt):hover .ny-img-primary {
+      transform: scale(1.04);
+    }
+
+    .ny-lookbook-panel:hover .ny-lookbook-img {
+      transform: scale(1.025);
+    }
+  }
+
+  /* Quick-Add Tray */
+  .ny-quick-tray {
+    transform: translateY(101%);
+    pointer-events: none;
+    transition: transform 0.34s var(--ny-ease-out);
+  }
+
+  .ny-quick-tray.is-open {
+    transform: translateY(0);
+    pointer-events: auto;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .group:hover .ny-quick-tray,
+    .group:focus-within .ny-quick-tray {
+      transform: translateY(0);
+      pointer-events: auto;
+    }
+  }
+
+  /* Touch-Only Controls */
+  .ny-touch-trigger {
+    display: none;
+  }
+
+  @media (hover: none), (pointer: coarse) {
+    .ny-touch-trigger {
+      display: inline-flex;
+    }
+  }
+
+  /* ========================================================================
+     EDITORIAL BUTTONS & LINKS
+     ======================================================================== */
+  .ny-pill {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 36px;
+    padding: 0 16px;
+    border-radius: 999px;
+    border: 1px solid var(--ny-line-strong);
+    background: var(--fg-strong);
+    color: var(--bg);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    overflow: hidden;
+    isolation: isolate;
+    transition: color 0.42s var(--ny-ease-out), border-color 0.42s var(--ny-ease-out);
+  }
+
+  .ny-pill::before {
+    content: "";
+    position: absolute;
+    inset: -1px;
+    z-index: -1;
+    border-radius: inherit;
+    background: var(--bg);
+    transform: translateY(102%);
+    transition: transform 0.45s var(--ny-ease-out);
+  }
+
+  .ny-pill > * {
+    position: relative;
+    z-index: 1;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .ny-pill:hover,
+    .ny-pill:focus-visible {
+      color: var(--fg-strong);
+      border-color: var(--fg-strong);
+    }
+
+    .ny-pill:hover::before,
+    .ny-pill:focus-visible::before {
+      transform: translateY(0);
+    }
+  }
+
+  .ny-ulink {
+    position: relative;
+    display: inline-block;
+    padding-bottom: 2px;
+  }
+
+  .ny-ulink::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 1px;
+    background: currentColor;
+    transform: scaleX(0);
+    transform-origin: right;
+    transition: transform 0.45s var(--ny-ease-out);
+  }
+
+  .ny-ulink:hover::after,
+  .ny-ulink:focus-visible::after {
+    transform: scaleX(1);
+    transform-origin: left;
+  }
+
+  /* ========================================================================
+     INTERLOCKING 4-CARD PINWHEEL JIGSAW INTRO GRID
+     ======================================================================== */
+  .ny-jigsaw {
+    display: grid;
+    width: 100%;
+    grid-template-columns: 42fr 16fr 42fr;
+    grid-template-rows: 42fr 16fr 42fr;
+    gap: 4px;
+    aspect-ratio: 9 / 10;
+  }
+
+  @media (min-width: 768px) {
+    .ny-jigsaw {
+      grid-template-columns: 40fr 20fr 40fr;
+      grid-template-rows: 40fr 20fr 40fr;
+      gap: 6px;
+      aspect-ratio: 5 / 4;
+    }
+  }
+
+  /* Keep dark film matte behind each photo so hover opacity dimming works in both themes */
+  .ny-jigsaw__card {
+    margin: 0;
+    position: relative;
+    overflow: hidden;
+    background-color: #0e0e11;
+  }
+
+  .ny-jigsaw__img {
+    transition: transform 0.72s var(--ny-ease-out), opacity 0.5s var(--ny-ease-out);
+  }
+
+  .ny-jigsaw__card--top-left {
+    grid-column: 1 / 2;
+    grid-row: 1 / 3;
+  }
+
+  .ny-jigsaw__card--top-right {
+    grid-column: 2 / 4;
+    grid-row: 1 / 2;
+  }
+
+  .ny-jigsaw__card--bottom-left {
+    grid-column: 1 / 3;
+    grid-row: 3 / 4;
+  }
+
+  .ny-jigsaw__card--bottom-right {
+    grid-column: 3 / 4;
+    grid-row: 2 / 4;
+  }
+
+  .ny-jigsaw__keystone {
+    grid-column: 2 / 3;
+    grid-row: 2 / 3;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    background: var(--ny-keystone-bg);
+    color: var(--fg-soft);
+    border: 1px solid var(--ny-line);
+    transition: background 0.4s var(--ny-ease-out), border-color 0.4s var(--ny-ease-out);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .ny-jigsaw.has-hover .ny-jigsaw__card:not(.is-active) .ny-jigsaw__img {
+      opacity: 0.72;
+    }
+
+    .ny-jigsaw__card:hover .ny-jigsaw__img {
+      transform: scale(1.035);
+    }
+  }
+
+  /* ========================================================================
+     EDITORIAL FOOTER
+     ======================================================================== */
+  .ny-footer {
+    background-color: var(--bg);
+    color: var(--fg);
+    transition: background-color 0.4s var(--ny-ease-out), color 0.4s var(--ny-ease-out);
+  }
+
+  .ny-footer__wordmark {
+    color: var(--fg-strong);
+    opacity: 0.095;
+  }
+
+  html[data-theme="light"] .ny-footer__wordmark {
+    opacity: 0.075;
+  }
+
+  .ny-footer__legal {
+    padding-bottom: calc(28px + var(--ny-bottom-nav-offset));
+  }
+
+  /* ========================================================================
+     SHOP ARCHIVE TOOLBAR, CHECKBOXES & RANGE SLIDER
+     ======================================================================== */
+  .ny-shop-toolbar {
+    background: var(--ny-glass);
+    color: var(--fg);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+  }
+
+  .ny-checkbox {
+    appearance: none;
+    width: 15px;
+    height: 15px;
+    border: 1px solid var(--ny-line-strong);
+    background: transparent;
+    display: inline-grid;
+    place-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background-color 0.2s var(--ny-ease-out), border-color 0.2s var(--ny-ease-out);
+  }
+
+  .ny-checkbox::before {
+    content: "";
+    width: 7px;
+    height: 7px;
+    transform: scale(0);
+    background: var(--bg);
+    transition: transform 0.16s var(--ny-ease-out);
+  }
+
+  .ny-checkbox:checked {
+    background: var(--fg-strong);
+    border-color: var(--fg-strong);
+  }
+
+  .ny-checkbox:checked::before {
+    transform: scale(1);
+  }
+
+  .ny-range {
+    accent-color: var(--fg-strong);
+    height: 3px;
+    cursor: pointer;
+  }
+
+  /* ========================================================================
+     EXPLORE RUNWAY / STUDIO FRAMES & LIGHTBOX
+     ======================================================================== */
+  .ny-runway-img {
+    transition: transform 0.78s var(--ny-ease-out);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .ny-runway-frame:hover .ny-runway-img {
+      transform: scale(1.03);
+    }
+  }
+
+  .ny-lightbox {
+    background: var(--ny-glass-solid);
+    color: var(--fg);
+    backdrop-filter: blur(28px);
+    -webkit-backdrop-filter: blur(28px);
+  }
+}
+
+@keyframes ny-scroll-beam {
+  0% {
+    transform: translateY(-100%);
+  }
+  58%,
+  100% {
+    transform: translateY(100%);
+  }
+}
+
+/* Reduced-Motion Safeguard */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
