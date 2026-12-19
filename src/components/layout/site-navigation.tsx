@@ -618,7 +618,7 @@ export function SiteNavigation() {
         <div className="ny-bottom-nav__bar grid grid-cols-3 items-center">
           <BottomNavLink
             label="Explore"
-            href="/#lookbook"
+            href="/explore"
             active={activeTab === "explore"}
             prefersReduced={Boolean(prefersReduced)}
             onClick={() => navigateTo("#lookbook")}
