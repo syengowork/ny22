@@ -1,6 +1,6 @@
 "use server";
 
-import crypto from "crypto";
+import crypto from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { createSupabaseAdminClient } from "@/lib/supabase/server";
 import {
@@ -8,7 +8,7 @@ import {
   getCountryByCode,
   type ShippingZoneConfig,
 } from "@/lib/shipping";
-import { initiateSTKPush } from "@/lib/services/mpesa";
+import { initiateSTKPush, querySTKPushStatus } from "@/lib/services/mpesa";
 import {
   initializePaystackTransaction,
   verifyPaystackTransaction,
@@ -63,13 +63,36 @@ interface DbVariantJoin {
     | null;
 }
 
+const globalForQueryThrottle = globalThis as unknown as {
+  nyMpesaQueryThrottle?: Map<string, number>;
+};
+
+function getQueryThrottleMap(): Map<string, number> {
+  if (!globalForQueryThrottle.nyMpesaQueryThrottle) {
+    globalForQueryThrottle.nyMpesaQueryThrottle = new Map<string, number>();
+  }
+  const map = globalForQueryThrottle.nyMpesaQueryThrottle;
+  // Prune stale entries to prevent unbounded memory growth
+  if (map.size > 500) {
+    const cutoff = Date.now() - 300_000;
+    for (const [k, ts] of map.entries()) {
+      if (ts < cutoff) map.delete(k);
+    }
+  }
+  return map;
+}
+
+/** Generates Nairobi EAT date-stamped order number (e.g. NY047-261220-A1B2) */
 function generateOrderNumber(): string {
-  const now = new Date();
-  const y = now.getUTCFullYear().toString().slice(-2);
-  const m = String(now.getUTCMonth() + 1).padStart(2, "0");
-  const d = String(now.getUTCDate()).padStart(2, "0");
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Africa/Nairobi",
+    year: "2-digit",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date());
+  const pick = (type: string) => parts.find((p) => p.type === type)?.value ?? "00";
   const rand = crypto.randomBytes(2).toString("hex").toUpperCase();
-  return `NY047-${y}${m}${d}-${rand}`;
+  return `NY047-${pick("year")}${pick("month")}${pick("day")}-${rand}`;
 }
 
 export async function processCheckout(
@@ -146,7 +169,8 @@ export async function processCheckout(
   if (paymentMethod === "mpesa" && countryCode !== "KE") {
     return {
       success: false,
-      error: "M-Pesa Express is available for Kenya orders. Please select Card, Apple Pay, or Google Pay for international delivery.",
+      error:
+        "M-Pesa Express is available for Kenya orders. Please select Card, Apple Pay, or Google Pay for international delivery.",
     };
   }
 
@@ -358,10 +382,18 @@ export async function processCheckout(
           orderNumber: order.order_number,
         });
 
-        await supabase
+        const { error: linkErr } = await supabase
           .from("orders")
           .update({ mpesa_request_id: stk.checkoutRequestId })
           .eq("id", order.id);
+
+        if (linkErr) {
+          console.error("[MPESA_LINK_REQUEST_ID_ERROR]", {
+            orderId: order.id,
+            checkoutRequestId: stk.checkoutRequestId,
+            error: linkErr.message,
+          });
+        }
 
         return {
           success: true,
@@ -432,7 +464,111 @@ export async function processCheckout(
   }
 }
 
-/** Token-authenticated M-Pesa STK Push retry directly from the tracking page */
+/**
+ * Render-safe active M-Pesa STK Query reconciliation.
+ * Does NOT call revalidatePath() so it can safely execute during Server Component renders.
+ */
+export async function reconcileMpesaOrder(
+  orderNumber: string,
+  token: string,
+  options: { force?: boolean } = {}
+): Promise<"paid" | "failed" | "pending" | "skipped"> {
+  if (!orderNumber || !token || token.length < 32) return "skipped";
+
+  const supabase = createSupabaseAdminClient();
+  const { data: order } = await supabase
+    .from("orders")
+    .select(
+      "id, order_number, status, payment_provider, mpesa_request_id, total_amount_cents, updated_at"
+    )
+    .eq("order_number", orderNumber)
+    .eq("tracking_token", token)
+    .maybeSingle();
+
+  if (
+    !order ||
+    order.status !== "pending_payment" ||
+    order.payment_provider !== "daraja" ||
+    !order.mpesa_request_id
+  ) {
+    return "skipped";
+  }
+
+  const now = Date.now();
+  const throttle = getQueryThrottleMap();
+
+  if (!options.force) {
+    // Allow 8s for asynchronous Safaricom callback to land first
+    const ageMs = now - new Date(order.updated_at).getTime();
+    if (ageMs < 8_000) return "skipped";
+
+    // Throttle polling queries to once every 5s per CheckoutRequestID
+    const lastChecked = throttle.get(order.mpesa_request_id) ?? 0;
+    if (now - lastChecked < 5_000) return "skipped";
+  }
+
+  throttle.set(order.mpesa_request_id, now);
+
+  try {
+    const queryRes = await querySTKPushStatus(order.mpesa_request_id);
+
+    if (queryRes.state === "paid") {
+      const { error: rpcErr } = await supabase.rpc("confirm_order_payment", {
+        p_order_id: order.id,
+        p_provider: "daraja",
+        p_event_key: `daraja_query_${order.mpesa_request_id}`,
+        p_receipt: `STK-${order.mpesa_request_id.slice(-10)}`,
+        p_paid_cents: order.total_amount_cents,
+        p_raw_payload: queryRes.raw,
+      });
+      if (rpcErr) {
+        console.error("[MPESA_QUERY_RPC_ERROR]", rpcErr.message);
+        return "pending";
+      }
+      return "paid";
+    }
+
+    if (queryRes.state === "failed") {
+      await supabase
+        .from("orders")
+        .update({ status: "failed" })
+        .eq("id", order.id)
+        .eq("status", "pending_payment");
+
+      await supabase.from("payment_events").upsert(
+        {
+          provider: "daraja",
+          event_key: `daraja_query_fail_${order.mpesa_request_id}`,
+          event_type: "stk_query_failed",
+          order_id: order.id,
+          amount_cents: null,
+          status: "failed",
+          raw_payload: queryRes.raw,
+        },
+        { onConflict: "event_key", ignoreDuplicates: true }
+      );
+      return "failed";
+    }
+
+    return "pending";
+  } catch (err) {
+    console.warn("[MPESA_STK_QUERY_WARN]", err);
+    return "pending";
+  }
+}
+
+/** Explicit "I've Paid — Verify Now" Server Action for buyers whose callback was delayed */
+export async function verifyMpesaPaymentNow(orderNumber: string, token: string) {
+  const outcome = await reconcileMpesaOrder(orderNumber, token, { force: true });
+  revalidatePath(`/track-order/${orderNumber}`);
+  if (outcome === "paid") revalidatePath("/shop");
+  return { outcome };
+}
+
+/**
+ * Token-authenticated M-Pesa STK Push retry with DOUBLE-CHARGE PROTECTION.
+ * Queries Daraja on any existing pending prompt first so an already-paid order is never charged twice.
+ */
 export async function retryMpesaPayment(orderNumber: string, token: string) {
   if (!orderNumber || !token || token.length < 32) {
     return { success: false, error: "Invalid tracking token." };
@@ -441,10 +577,12 @@ export async function retryMpesaPayment(orderNumber: string, token: string) {
   const supabase = createSupabaseAdminClient();
   const { data: order } = await supabase
     .from("orders")
-    .select("id, order_number, status, customer_phone, total_amount_cents, payment_provider")
+    .select(
+      "id, order_number, status, customer_phone, total_amount_cents, payment_provider, mpesa_request_id"
+    )
     .eq("order_number", orderNumber)
     .eq("tracking_token", token)
-    .single();
+    .maybeSingle();
 
   if (!order) return { success: false, error: "Order not found." };
   if (order.payment_provider !== "daraja") {
@@ -454,6 +592,22 @@ export async function retryMpesaPayment(orderNumber: string, token: string) {
     return { success: false, error: "Order is already settled." };
   }
 
+  // Double-charge guard: confirm previous STK prompt wasn't already paid before issuing a new one
+  if (order.status === "pending_payment" && order.mpesa_request_id) {
+    const existingOutcome = await reconcileMpesaOrder(orderNumber, token, {
+      force: true,
+    });
+    if (existingOutcome === "paid") {
+      revalidatePath("/shop");
+      revalidatePath(`/track-order/${order.order_number}`);
+      return {
+        success: true,
+        alreadyPaid: true,
+        message: "Your previous M-Pesa payment is already confirmed!",
+      };
+    }
+  }
+
   try {
     const stk = await initiateSTKPush({
       phoneNumber: order.customer_phone,
@@ -461,13 +615,17 @@ export async function retryMpesaPayment(orderNumber: string, token: string) {
       orderNumber: order.order_number,
     });
 
-    await supabase
+    const { error: updateErr } = await supabase
       .from("orders")
       .update({
         status: "pending_payment",
         mpesa_request_id: stk.checkoutRequestId,
       })
       .eq("id", order.id);
+
+    if (updateErr) {
+      console.error("[MPESA_RETRY_UPDATE_ERROR]", updateErr.message);
+    }
 
     revalidatePath(`/track-order/${order.order_number}`);
     return { success: true, message: stk.customerMessage };
@@ -479,7 +637,7 @@ export async function retryMpesaPayment(orderNumber: string, token: string) {
   }
 }
 
-/** Active server verification when Paystack redirects back to /track-order before webhook arrival */
+/** Active render-safe verification when Paystack redirects back before webhook arrival */
 export async function reconcilePaystackReturn(
   orderNumber: string,
   token: string,
@@ -493,14 +651,22 @@ export async function reconcilePaystackReturn(
     .select("id, status, payment_reference")
     .eq("order_number", orderNumber)
     .eq("tracking_token", token)
-    .single();
+    .maybeSingle();
 
-  if (!order || order.status !== "pending_payment" || order.payment_reference !== reference) {
+  if (
+    !order ||
+    order.status !== "pending_payment" ||
+    order.payment_reference !== reference
+  ) {
     return;
   }
 
   const verified = await verifyPaystackTransaction(reference);
-  if (verified && verified.status === "success" && verified.currency.toUpperCase() === "KES") {
+  if (
+    verified &&
+    verified.status === "success" &&
+    verified.currency.toUpperCase() === "KES"
+  ) {
     await supabase.rpc("confirm_order_payment", {
       p_order_id: order.id,
       p_provider: "paystack",

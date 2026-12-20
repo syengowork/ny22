@@ -1,19 +1,46 @@
 import { Suspense } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { CheckCircle2, Clock, Package, ShieldAlert, Truck } from "lucide-react";
+import {
+  AlertCircle,
+  CheckCircle2,
+  Clock,
+  Package,
+  RefreshCw,
+  ShieldAlert,
+  Truck,
+} from "lucide-react";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { formatKesCents } from "@/lib/shipping";
-import { reconcilePaystackReturn, retryMpesaPayment } from "@/app/checkout/actions";
+import {
+  reconcileMpesaOrder,
+  reconcilePaystackReturn,
+  retryMpesaPayment,
+  verifyMpesaPaymentNow,
+} from "@/app/checkout/actions";
 import { OrderPoller } from "@/components/checkout/OrderPoller";
 import {
   ReceiptDownloader,
+  type ReceiptLineItem,
   type ReceiptOrderData,
 } from "@/components/checkout/ReceiptDownloader";
 
 interface TrackPageProps {
   params: Promise<{ orderNumber: string }>;
   searchParams: Promise<{ token?: string; reference?: string; warn?: string }>;
+}
+
+interface TrackedLineItem extends ReceiptLineItem {
+  id?: string;
+  image_src?: string | null;
+}
+
+interface TrackedOrderPayload extends Omit<ReceiptOrderData, "order_items"> {
+  payment_provider: string;
+  tracking_code?: string | null;
+  paid_at?: string | null;
+  apartment_details?: string | null;
+  order_items: TrackedLineItem[];
 }
 
 const STATUS_STEPS = [
@@ -51,7 +78,8 @@ async function TrackOrderContent({ params, searchParams }: TrackPageProps) {
           Tracking Link Incomplete
         </h1>
         <p className="mx-auto mt-2 max-w-[40ch] text-xs text-[var(--fg-soft)]">
-          For your privacy, Nairobi Yetu orders require the full secure tracking token from your confirmation link.
+          For your privacy, Nairobi Yetu orders require the full secure tracking
+          token from your confirmation link.
         </p>
         <Link href="/shop" className="ny-pill mt-6 h-11 px-6">
           <span>Return to Shop</span>
@@ -60,9 +88,11 @@ async function TrackOrderContent({ params, searchParams }: TrackPageProps) {
     );
   }
 
-  // Reconcile instant Paystack redirect before rendering
+  // Reconcile Paystack return OR active Daraja M-Pesa STK Query fallback before rendering
   if (reference) {
     await reconcilePaystackReturn(orderNumber, token, reference);
+  } else {
+    await reconcileMpesaOrder(orderNumber, token);
   }
 
   const supabase = await createSupabaseServerClient();
@@ -78,7 +108,8 @@ async function TrackOrderContent({ params, searchParams }: TrackPageProps) {
           Order Not Found
         </h1>
         <p className="mt-2 text-xs text-[var(--fg-soft)]">
-          Verify your order number and secure tracking token, or contact +254 704 372 003.
+          Verify your order number and secure tracking token, or contact +254 704
+          372 003.
         </p>
         <Link href="/shop" className="ny-pill mt-6 h-11 px-6">
           <span>Browse Archive</span>
@@ -87,21 +118,23 @@ async function TrackOrderContent({ params, searchParams }: TrackPageProps) {
     );
   }
 
-  const typedOrder = order as ReceiptOrderData & {
-    payment_provider: string;
-    tracking_code?: string | null;
-    paid_at?: string | null;
-    apartment_details?: string | null;
-  };
+  const typedOrder = order as TrackedOrderPayload;
 
   const isPending = typedOrder.status === "pending_payment";
-  const isFailed = typedOrder.status === "failed" || typedOrder.status === "cancelled";
-  const isPaid = getStepIndex(typedOrder.status) >= 0;
+  const isFailed =
+    typedOrder.status === "failed" || typedOrder.status === "cancelled";
+  const isBackorder = typedOrder.status === "paid_backorder";
   const activeStep = getStepIndex(typedOrder.status);
+  const isPaid = activeStep >= 0;
 
   const handleRetryAction = async () => {
     "use server";
     await retryMpesaPayment(orderNumber, token);
+  };
+
+  const handleVerifyNowAction = async () => {
+    "use server";
+    await verifyMpesaPaymentNow(orderNumber, token);
   };
 
   return (
@@ -116,7 +149,13 @@ async function TrackOrderContent({ params, searchParams }: TrackPageProps) {
           </h1>
         </div>
 
-        <span className="border border-[var(--ny-line-strong)] bg-[var(--ny-surface)] px-3.5 py-1.5 text-[10px] font-semibold uppercase tracking-[0.22em] text-[var(--fg-strong)]">
+        <span
+          className={`border px-3.5 py-1.5 text-[10px] font-semibold uppercase tracking-[0.22em] ${
+            isFailed
+              ? "border-[#c93b32]/50 bg-[#c93b32]/10 text-[#e55c54]"
+              : "border-[var(--ny-line-strong)] bg-[var(--ny-surface)] text-[var(--fg-strong)]"
+          }`}
+        >
           {typedOrder.status.replace(/_/g, " ")}
         </span>
       </div>
@@ -127,24 +166,64 @@ async function TrackOrderContent({ params, searchParams }: TrackPageProps) {
         </div>
       )}
 
-      {/* Live Payment Polling while pending */}
-      <div className="mb-6">
-        <OrderPoller active={isPending} />
-      </div>
-
-      {/* Retry STK Push option for M-Pesa pending/failed orders */}
-      {(isPending || isFailed) && typedOrder.payment_provider === "daraja" && (
-        <form
-          action={handleRetryAction}
-          className="mb-6 flex flex-wrap items-center justify-between gap-4 border border-[var(--ny-line)] bg-[var(--ny-surface)]/35 p-4"
+      {isFailed && (
+        <div
+          role="alert"
+          className="mb-6 flex items-start gap-3 border border-[#c93b32]/40 bg-[#c93b32]/10 p-4 text-xs text-[#e55c54]"
         >
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+          <p>
+            The M-Pesa payment prompt was cancelled or timed out before
+            completion. Tap <strong>Resend M-Pesa Prompt</strong> below to try
+            again safely.
+          </p>
+        </div>
+      )}
+
+      {isBackorder && (
+        <div className="mb-6 border border-[var(--ny-line-strong)] bg-[var(--ny-surface)]/55 p-4 text-xs text-[var(--fg)]">
+          <strong>Payment Confirmed — Priority Studio Allocation:</strong> Your
+          funds are secured, and our 047 Nairobi team is prioritizing fulfillment
+          from fresh studio stock and will reach out shortly.
+        </div>
+      )}
+
+      {/* Live Payment Polling while pending */}
+      {isPending && (
+        <div className="mb-6">
+          <OrderPoller active={isPending} />
+        </div>
+      )}
+
+      {/* M-Pesa Verification & Double-Charge-Safe Retry Controls */}
+      {(isPending || isFailed) && typedOrder.payment_provider === "daraja" && (
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-4 border border-[var(--ny-line)] bg-[var(--ny-surface)]/35 p-4">
           <div className="text-xs text-[var(--fg-soft)]">
-            Didn&apos;t receive the M-Pesa PIN prompt or timed out?
+            {isPending
+              ? "Already entered your M-Pesa PIN, or didn't receive the prompt?"
+              : "Ready to complete payment on your handset?"}
           </div>
-          <button type="submit" className="ny-pill h-10 px-5">
-            <span>Resend M-Pesa Prompt</span>
-          </button>
-        </form>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            {isPending && (
+              <form action={handleVerifyNowAction}>
+                <button
+                  type="submit"
+                  className="inline-flex h-10 items-center gap-1.5 rounded-full border border-[var(--ny-line-strong)] px-4 text-[10px] font-medium uppercase tracking-[0.18em] text-[var(--fg-strong)] transition-colors hover:border-[var(--fg-strong)]"
+                >
+                  <RefreshCw className="h-3.5 w-3.5" />
+                  <span>I&apos;ve Paid — Verify Now</span>
+                </button>
+              </form>
+            )}
+
+            <form action={handleRetryAction}>
+              <button type="submit" className="ny-pill h-10 px-5">
+                <span>Resend M-Pesa Prompt</span>
+              </button>
+            </form>
+          </div>
+        </div>
       )}
 
       {/* Fulfillment Progress Stepper */}
@@ -188,9 +267,12 @@ async function TrackOrderContent({ params, searchParams }: TrackPageProps) {
             </h2>
             <ul className="divide-y divide-[var(--ny-line)]">
               {typedOrder.order_items.map((item, idx) => (
-                <li key={`${item.product_name}-${idx}`} className="flex gap-3.5 py-3.5 first:pt-0 last:pb-0">
+                <li
+                  key={item.id ?? `${item.product_name}-${idx}`}
+                  className="flex gap-3.5 py-3.5 first:pt-0 last:pb-0"
+                >
                   <div className="relative h-16 w-14 shrink-0 overflow-hidden bg-[var(--ny-surface)]">
-                    {"image_src" in item && typeof item.image_src === "string" && item.image_src ? (
+                    {item.image_src ? (
                       <Image
                         src={item.image_src}
                         alt={item.product_name}
@@ -234,8 +316,11 @@ async function TrackOrderContent({ params, searchParams }: TrackPageProps) {
               <div className="flex justify-between gap-3">
                 <dt>Destination</dt>
                 <dd className="text-right text-[var(--fg-strong)]">
-                  {typedOrder.street_address}, {typedOrder.city},{" "}
-                  {typedOrder.country_name}
+                  {typedOrder.street_address}
+                  {typedOrder.apartment_details
+                    ? ` (${typedOrder.apartment_details})`
+                    : ""}
+                  , {typedOrder.city}, {typedOrder.country_name}
                 </dd>
               </div>
               <div className="flex justify-between gap-3">
@@ -265,7 +350,9 @@ async function TrackOrderContent({ params, searchParams }: TrackPageProps) {
             <div className="mt-4 space-y-2 border-t border-[var(--ny-line)] pt-4">
               <div className="flex justify-between">
                 <span className="text-[var(--fg-soft)]">Subtotal</span>
-                <span className="ny-tnum">{formatKesCents(typedOrder.subtotal_cents)}</span>
+                <span className="ny-tnum">
+                  {formatKesCents(typedOrder.subtotal_cents)}
+                </span>
               </div>
               <div className="flex justify-between">
                 <span className="text-[var(--fg-soft)]">Shipping</span>
@@ -277,7 +364,9 @@ async function TrackOrderContent({ params, searchParams }: TrackPageProps) {
               </div>
               <div className="flex justify-between border-t border-[var(--ny-line-strong)] pt-3 text-sm font-bold text-[var(--fg-strong)]">
                 <span>TOTAL</span>
-                <span className="ny-tnum">{formatKesCents(typedOrder.total_amount_cents)}</span>
+                <span className="ny-tnum">
+                  {formatKesCents(typedOrder.total_amount_cents)}
+                </span>
               </div>
             </div>
           </div>

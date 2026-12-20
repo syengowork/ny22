@@ -1,4 +1,4 @@
-import { Buffer } from "buffer";
+import { Buffer } from "node:buffer";
 
 const MPESA_ENV = process.env.MPESA_ENV || "sandbox";
 const BASE_URL =
@@ -16,6 +16,13 @@ interface MpesaErrorResponse {
   errorCode?: string;
   errorMessage?: string;
   ResponseDescription?: string;
+}
+
+export interface MpesaStkQueryResult {
+  state: "paid" | "failed" | "pending";
+  resultCode?: string;
+  resultDesc?: string;
+  raw: Record<string, unknown>;
 }
 
 const globalForMpesa = globalThis as unknown as {
@@ -51,9 +58,8 @@ async function fetchWithTimeout(
   }
 }
 
-/** Strict EAT (Africa/Nairobi, UTC+3) YYYYMMDDHHmmss timestamp required by Safaricom Daraja */
+/** Strict EAT (Africa/Nairobi, UTC+3) YYYYMMDDHHmmss timestamp using h23 (00..23) */
 function getNairobiDarajaTimestamp(): string {
-  const now = new Date();
   const parts = new Intl.DateTimeFormat("en-GB", {
     timeZone: "Africa/Nairobi",
     year: "numeric",
@@ -62,8 +68,8 @@ function getNairobiDarajaTimestamp(): string {
     hour: "2-digit",
     minute: "2-digit",
     second: "2-digit",
-    hour12: false,
-  }).formatToParts(now);
+    hourCycle: "h23",
+  }).formatToParts(new Date());
 
   const pick = (type: string) => parts.find((p) => p.type === type)?.value ?? "00";
   return `${pick("year")}${pick("month")}${pick("day")}${pick("hour")}${pick("minute")}${pick("second")}`;
@@ -76,7 +82,7 @@ export function formatKenyanMpesaPhone(phone: string): string {
 
   if (!/^254(7|1)\d{8}$/.test(digits)) {
     throw new Error(
-      "Please enter a valid Kenyan M-Pesa number (e.g., 0712 345 678 or 254712345678)."
+      "Please enter a valid Kenyan M-Pesa number (e.g., 0712 345 678 or 0114 513 647)."
     );
   }
   return digits;
@@ -139,8 +145,11 @@ export async function initiateSTKPush(params: {
   const passkey = getEnvVar("MPESA_PASSKEY");
   const appUrl = getEnvVar("NEXT_PUBLIC_APP_URL").replace(/\/$/, "");
   const callbackSecret = getEnvVar("MPESA_CALLBACK_SECRET");
-  const transactionType =
-    process.env.MPESA_TRANSACTION_TYPE || "CustomerBuyGoodsOnline";
+  const defaultTxType =
+    MPESA_ENV !== "production" && shortcode === "174379"
+      ? "CustomerPayBillOnline"
+      : "CustomerBuyGoodsOnline";
+  const transactionType = process.env.MPESA_TRANSACTION_TYPE || defaultTxType;
 
   const timestamp = getNairobiDarajaTimestamp();
   const password = Buffer.from(`${shortcode}${passkey}${timestamp}`).toString("base64");
@@ -192,4 +201,65 @@ export async function initiateSTKPush(params: {
       data.CustomerMessage || "M-Pesa prompt sent to your handset."
     ),
   };
+}
+
+/**
+ * Active server-to-server Daraja STK Push Query fallback.
+ * Verifies payment or cancellation directly with Safaricom over TLS when
+ * asynchronous callbacks are delayed or dropped (especially in Sandbox).
+ */
+export async function querySTKPushStatus(
+  checkoutRequestId: string
+): Promise<MpesaStkQueryResult> {
+  const token = await getMpesaAccessToken();
+  const shortcode = getEnvVar("MPESA_SHORTCODE");
+  const passkey = getEnvVar("MPESA_PASSKEY");
+  const timestamp = getNairobiDarajaTimestamp();
+  const password = Buffer.from(`${shortcode}${passkey}${timestamp}`).toString("base64");
+
+  const res = await fetchWithTimeout(`${BASE_URL}/mpesa/stkpushquery/v1/query`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      BusinessShortCode: shortcode,
+      Password: password,
+      Timestamp: timestamp,
+      CheckoutRequestID: checkoutRequestId,
+    }),
+    cache: "no-store",
+    timeout: 12000,
+  });
+
+  const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+
+  // Daraja returns HTTP 500 with errorCode 500.001.1001 while the PIN prompt is still open
+  const errorCode = String(data.errorCode ?? "");
+  if (!res.ok || errorCode) {
+    return {
+      state: "pending",
+      resultCode: errorCode || String(res.status),
+      resultDesc: String(data.errorMessage ?? "Transaction still processing"),
+      raw: data,
+    };
+  }
+
+  const rawCode = data.ResultCode;
+  const resultCode =
+    rawCode !== undefined && rawCode !== null ? String(rawCode).trim() : "";
+  const resultDesc = String(data.ResultDesc ?? "");
+
+  if (resultCode === "0") {
+    return { state: "paid", resultCode, resultDesc, raw: data };
+  }
+
+  // Empty ResultCode or 4999 ("still under processing") must remain pending
+  if (!resultCode || resultCode === "4999") {
+    return { state: "pending", resultCode, resultDesc, raw: data };
+  }
+
+  // Terminal failure codes (e.g., 1032 cancelled, 1037 timeout, 1 insufficient funds, 2001 wrong PIN)
+  return { state: "failed", resultCode, resultDesc, raw: data };
 }

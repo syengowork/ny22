@@ -13,7 +13,7 @@ interface MpesaCallbackPayload {
     stkCallback?: {
       MerchantRequestID?: string;
       CheckoutRequestID?: string;
-      ResultCode?: number;
+      ResultCode?: number | string;
       ResultDesc?: string;
       CallbackMetadata?: {
         Item?: MpesaCallbackItem[];
@@ -29,29 +29,19 @@ interface ConfirmOrderRpcResult {
   error?: string;
 }
 
-const SAFARICOM_IPS = new Set([
-  "196.201.214.200",
-  "196.201.214.206",
-  "196.201.213.114",
-  "196.201.214.207",
-  "196.201.214.208",
-  "196.201.213.44",
-  "196.201.212.127",
-  "196.201.212.138",
-  "196.201.212.129",
-  "196.201.212.136",
-  "196.201.212.74",
-  "196.201.212.69",
-]);
+/** Matches Safaricom's 196.201.212.0/24, 196.201.213.0/24, and 196.201.214.0/24 egress subnets */
+const SAFARICOM_CIDR_REGEX =
+  /^196\.201\.(212|213|214)\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)$/;
 
-function getAllowedIps(): Set<string> {
+function isAllowedSafaricomIp(ip: string): boolean {
+  if (SAFARICOM_CIDR_REGEX.test(ip)) return true;
+
   const extra = (process.env.MPESA_EXTRA_ALLOWED_IPS ?? "")
     .split(",")
-    .map((ip) => ip.trim())
+    .map((entry) => entry.trim())
     .filter(Boolean);
 
-  if (extra.length === 0) return SAFARICOM_IPS;
-  return new Set([...SAFARICOM_IPS, ...extra]);
+  return extra.includes(ip);
 }
 
 /**
@@ -125,8 +115,11 @@ export async function POST(request: NextRequest) {
   try {
     // 1. Edge-Verified IP Allowlist Guard (active in production)
     const clientIp = extractClientIp(request);
-    if (process.env.NODE_ENV === "production" && !getAllowedIps().has(clientIp)) {
-      console.error("[MPESA_SECURITY_IP_BLOCK]", { clientIp });
+    if (process.env.NODE_ENV === "production" && !isAllowedSafaricomIp(clientIp)) {
+      console.error("[MPESA_SECURITY_IP_BLOCK]", {
+        clientIp,
+        mpesaEnv: process.env.MPESA_ENV ?? "sandbox",
+      });
       return NextResponse.json({ message: "Forbidden" }, { status: 403 });
     }
 
@@ -149,8 +142,12 @@ export async function POST(request: NextRequest) {
     const cb = body?.Body?.stkCallback;
     const checkoutRequestId =
       typeof cb?.CheckoutRequestID === "string" ? cb.CheckoutRequestID.trim() : "";
+    const resultCode =
+      cb?.ResultCode !== undefined && cb?.ResultCode !== ""
+        ? Number(cb.ResultCode)
+        : Number.NaN;
 
-    if (!cb || !checkoutRequestId || typeof cb.ResultCode !== "number") {
+    if (!cb || !checkoutRequestId || !Number.isInteger(resultCode)) {
       return NextResponse.json({ message: "Invalid payload" }, { status: 400 });
     }
 
@@ -160,7 +157,7 @@ export async function POST(request: NextRequest) {
     const { data: order, error: orderErr } = await supabase
       .from("orders")
       .select(
-        "id, order_number, status, customer_name, total_amount_cents, city, country_name"
+        "id, order_number, status, customer_name, total_amount_cents, city, country_name, payment_receipt"
       )
       .eq("mpesa_request_id", checkoutRequestId)
       .maybeSingle();
@@ -182,7 +179,7 @@ export async function POST(request: NextRequest) {
     }
 
     // 5. Handle Failure / Cancellation / Timeout
-    if (cb.ResultCode !== 0) {
+    if (resultCode !== 0) {
       const failKey = `daraja_fail_${checkoutRequestId}`;
 
       if (order.status === "pending_payment") {
@@ -312,6 +309,18 @@ export async function POST(request: NextRequest) {
       });
 
       return NextResponse.json({ ResultCode: 0, ResultDesc: "Accepted" });
+    }
+
+    // Backfill official MpesaReceiptNumber if order was settled earlier via STK Query fallback
+    if (
+      rpcResult.idempotent &&
+      receipt !== checkoutRequestId &&
+      (!order.payment_receipt || order.payment_receipt.startsWith("STK-"))
+    ) {
+      await supabase
+        .from("orders")
+        .update({ payment_receipt: receipt })
+        .eq("id", order.id);
     }
 
     // 8. Guaranteed Post-Response Ops Alert via Next.js `after()`
