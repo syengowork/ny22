@@ -3,8 +3,6 @@ import { after, NextResponse, type NextRequest } from "next/server";
 import { revalidatePath } from "next/cache";
 import { createSupabaseAdminClient } from "@/lib/supabase/server";
 
-export const runtime = "nodejs";
-
 interface MpesaCallbackItem {
   Name: string;
   Value?: string | number;
