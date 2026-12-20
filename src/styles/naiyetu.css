@@ -154,6 +154,7 @@ html[data-theme="light"] {
   html {
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;
+    scroll-padding-top: calc(var(--ny-topbar-h) + var(--ny-safe-top) + 24px);
     background-color: var(--bg);
     color: var(--fg);
     scrollbar-color: var(--ny-scrollbar-thumb) var(--ny-scrollbar-track);
@@ -491,7 +492,6 @@ html[data-theme="light"] {
     }
   }
 
-  /* Landscape phones & flip cover screens: optically center compact watermark */
   @media (max-height: 540px) {
     .ny-hero-watermark-wrap {
       align-items: center;
@@ -787,7 +787,6 @@ html[data-theme="light"] {
     }
   }
 
-  /* Keep dark film matte behind each photo so hover opacity dimming works in both themes */
   .ny-jigsaw__card {
     margin: 0;
     position: relative;
@@ -845,7 +844,7 @@ html[data-theme="light"] {
   }
 
   /* ========================================================================
-     EDITORIAL FOOTER
+     EDITORIAL FOOTER, SOCIAL ICONS, PAYMENT SHELF & BACK TO TOP
      ======================================================================== */
   .ny-footer {
     background-color: var(--bg);
@@ -864,6 +863,225 @@ html[data-theme="light"] {
 
   .ny-footer__legal {
     padding-bottom: calc(28px + var(--ny-bottom-nav-offset));
+  }
+
+  /* Custom Editorial Social Icon Buttons */
+  .ny-social-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 38px;
+    height: 38px;
+    border-radius: 999px;
+    border: 1px solid var(--ny-line-strong);
+    color: var(--fg-soft);
+    background-color: transparent;
+    transition:
+      background-color 0.3s var(--ny-ease-out),
+      border-color 0.3s var(--ny-ease-out),
+      color 0.3s var(--ny-ease-out),
+      transform 0.25s var(--ny-ease-out);
+  }
+
+  .ny-social-btn:active {
+    transform: scale(0.92);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .ny-social-btn:hover,
+    .ny-social-btn:focus-visible {
+      background-color: var(--fg-strong);
+      border-color: var(--fg-strong);
+      color: var(--bg);
+      transform: translateY(-2px);
+    }
+  }
+
+  /* Accepted Payment Card Shelf — sits flush on the horizontal rule below watermark */
+  .ny-payment-shelf {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .ny-pay-card {
+    display: inline-flex;
+    align-items: flex-end;
+    line-height: 0;
+    border-radius: 4px;
+    overflow: hidden;
+    box-shadow: 0 -2px 10px -4px rgba(0, 0, 0, 0.35);
+    transition: transform 0.28s var(--ny-ease-out), box-shadow 0.28s var(--ny-ease-out);
+  }
+
+  /* Crisp hairline rim on white card tiles so Apple Pay / Google Pay / Discover pop in Light Mode */
+  html[data-theme="light"] .ny-pay-card--light {
+    box-shadow:
+      inset 0 0 0 1px rgba(17, 17, 20, 0.14),
+      0 -2px 8px -4px rgba(17, 17, 20, 0.18);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .ny-pay-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 14px -6px rgba(0, 0, 0, 0.55);
+    }
+  }
+
+  /* Universal Back-to-Top Pill */
+  .ny-top-btn {
+    transition:
+      background-color 0.3s var(--ny-ease-out),
+      border-color 0.3s var(--ny-ease-out),
+      color 0.3s var(--ny-ease-out);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .ny-top-btn:hover,
+    .ny-top-btn:focus-visible {
+      background-color: var(--fg-strong);
+      border-color: var(--fg-strong);
+      color: var(--bg);
+    }
+  }
+
+  /* ========================================================================
+     LEGAL, CONTACT & POLICY EDITORIAL DOCUMENT SYSTEM
+     ======================================================================== */
+  .ny-doc-card {
+    border: 1px solid var(--ny-line);
+    background-color: color-mix(in srgb, var(--ny-surface) 42%, transparent);
+    transition: border-color 0.3s var(--ny-ease-out);
+  }
+
+  .ny-doc-toc-link {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    padding: 8px 0 8px 16px;
+    margin-left: -1px;
+    border-left: 1.5px solid transparent;
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--fg-soft);
+    transition: color 0.25s var(--ny-ease-out), border-color 0.25s var(--ny-ease-out);
+  }
+
+  .ny-doc-toc-link:hover,
+  .ny-doc-toc-link:focus-visible {
+    color: var(--fg-strong);
+    border-left-color: var(--fg-strong);
+  }
+
+  .ny-doc-prose h2 {
+    font-family: var(--ny-display);
+    font-size: clamp(1rem, 0.8vw + 0.85rem, 1.3rem);
+    font-weight: 500;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--fg-strong);
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--ny-line);
+    margin: 0 0 14px;
+  }
+
+  .ny-doc-prose p {
+    margin: 0 0 12px;
+    font-size: 0.875rem;
+    line-height: 1.75;
+    color: var(--fg-soft);
+  }
+
+  .ny-doc-prose ul,
+  .ny-doc-prose ol {
+    margin: 10px 0 14px;
+    padding-left: 18px;
+    font-size: 0.875rem;
+    line-height: 1.75;
+    color: var(--fg-soft);
+  }
+
+  .ny-doc-prose li {
+    margin-bottom: 8px;
+  }
+
+  .ny-doc-prose strong {
+    color: var(--fg-strong);
+    font-weight: 600;
+  }
+
+  .ny-doc-prose code {
+    font-size: 0.8em;
+    padding: 2px 6px;
+    background: var(--ny-surface);
+    border: 1px solid var(--ny-line);
+    color: var(--fg-strong);
+  }
+
+  .ny-doc-table {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
+    font-size: 12px;
+  }
+
+  .ny-doc-table th {
+    padding: 12px 14px;
+    font-size: 9px;
+    font-weight: 600;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: var(--fg-subtle);
+    background: color-mix(in srgb, var(--ny-surface) 65%, transparent);
+    border-bottom: 1px solid var(--ny-line-strong);
+    white-space: nowrap;
+  }
+
+  .ny-doc-table td {
+    padding: 12px 14px;
+    color: var(--fg-soft);
+    border-bottom: 1px solid var(--ny-line);
+    vertical-align: top;
+  }
+
+  .ny-doc-table tbody tr:last-child td {
+    border-bottom: 0;
+  }
+
+  /* Interactive Cookie Preference Switch */
+  .ny-toggle-track {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    width: 42px;
+    height: 24px;
+    padding: 3px;
+    border-radius: 999px;
+    border: 1px solid var(--ny-line-strong);
+    background: var(--ny-surface);
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background-color 0.25s var(--ny-ease-out), border-color 0.25s var(--ny-ease-out);
+  }
+
+  .ny-toggle-track.is-on {
+    background: var(--fg-strong);
+    border-color: var(--fg-strong);
+  }
+
+  .ny-toggle-thumb {
+    width: 16px;
+    height: 16px;
+    border-radius: 999px;
+    background: var(--fg-soft);
+    transform: translateX(0);
+    transition: transform 0.25s var(--ny-ease-out), background-color 0.25s var(--ny-ease-out);
+  }
+
+  .ny-toggle-track.is-on .ny-toggle-thumb {
+    background: var(--bg);
+    transform: translateX(18px);
   }
 
   /* ========================================================================
