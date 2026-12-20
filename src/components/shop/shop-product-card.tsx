@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import { motion, useReducedMotion } from "motion/react";
 import { Check, Eye, Heart, Plus, X } from "lucide-react";
 import { StreetArrowUpRightIcon } from "@/components/icons/street-icons";
@@ -14,7 +15,7 @@ interface ShopProductCardProps {
   layout: ShopLayoutMode;
   isSaved: boolean;
   onToggleSave: (id: string) => void;
-  onQuickView: (product: ShopProduct) => void;
+  onQuickView?: (product: ShopProduct) => void;
 }
 
 export function ShopProductCard({
@@ -39,6 +40,8 @@ export function ShopProductCard({
       if (timerRef.current !== null) window.clearTimeout(timerRef.current);
     };
   }, []);
+
+  const productHref = `/shop/${product.slug}`;
 
   const handleQuickAdd = (size: string) => {
     setSelectedSize(size);
@@ -90,10 +93,10 @@ export function ShopProductCard({
         }}
         className="group grid grid-cols-1 gap-4 border-b border-[var(--ny-line)] pb-6 sm:grid-cols-[200px_1fr] sm:gap-7"
       >
-        <button
-          type="button"
-          onClick={() => onQuickView(product)}
-          className={`ny-card-media aspect-[3/4] w-full text-left ${hasAlt ? "has-alt" : ""}`}
+        <Link
+          href={productHref}
+          aria-label={`View ${product.name} (${product.colorway})`}
+          className={`ny-card-media block aspect-[3/4] w-full ${hasAlt ? "has-alt" : ""}`}
         >
           <Image
             src={product.imageSrc}
@@ -118,7 +121,7 @@ export function ShopProductCard({
               {product.badge}
             </span>
           )}
-        </button>
+        </Link>
 
         <div className="flex flex-col justify-between gap-4 py-1">
           <div>
@@ -127,13 +130,12 @@ export function ShopProductCard({
                 <p className="text-[10px] uppercase tracking-[0.22em] text-[var(--fg-subtle)]">
                   {product.collectionLabel} · {product.sku}
                 </p>
-                <button
-                  type="button"
-                  onClick={() => onQuickView(product)}
-                  className="ny-display mt-1 text-left text-lg font-medium tracking-[0.03em] text-[var(--fg-strong)] hover:underline"
+                <Link
+                  href={productHref}
+                  className="ny-display mt-1 inline-block text-lg font-medium tracking-[0.03em] text-[var(--fg-strong)] hover:underline"
                 >
                   {product.name}
-                </button>
+                </Link>
               </div>
               <div className="flex items-center gap-3">
                 <span className="ny-tnum text-sm font-semibold text-[var(--fg-strong)]">
@@ -199,14 +201,23 @@ export function ShopProductCard({
               })}
             </div>
 
-            <button
-              type="button"
-              onClick={() => onQuickView(product)}
-              className="ny-pill min-h-[34px] px-4"
-            >
-              <span>Inspect Piece</span>
-              <StreetArrowUpRightIcon className="h-3.5 w-3.5" />
-            </button>
+            <div className="flex items-center gap-2">
+              {onQuickView && (
+                <button
+                  type="button"
+                  onClick={() => onQuickView(product)}
+                  className="inline-flex min-h-[34px] items-center gap-1.5 rounded-full border border-[var(--ny-line-strong)] px-3.5 text-[10px] font-medium uppercase tracking-[0.16em] text-[var(--fg-soft)] transition-colors hover:border-[var(--fg-strong)] hover:text-[var(--fg-strong)]"
+                >
+                  <Eye className="h-3.5 w-3.5" />
+                  <span>Preview</span>
+                </button>
+              )}
+
+              <Link href={productHref} className="ny-pill min-h-[34px] px-4">
+                <span>View Piece</span>
+                <StreetArrowUpRightIcon className="h-3.5 w-3.5" />
+              </Link>
+            </div>
           </div>
         </div>
       </motion.article>
@@ -241,12 +252,11 @@ export function ShopProductCard({
           hasAlt ? "has-alt" : ""
         } ${showAltMobile ? "is-alt" : ""}`}
       >
-        {/* Clicking photo opens Quick-View Drawer */}
-        <button
-          type="button"
-          onClick={() => onQuickView(product)}
-          aria-label={`Inspect ${product.name} (${product.colorway})`}
-          className="absolute inset-0 z-0 block h-full w-full cursor-pointer"
+        {/* Primary Card Link → Product Slug Page */}
+        <Link
+          href={productHref}
+          aria-label={`View ${product.name} (${product.colorway})`}
+          className="absolute inset-0 z-0 block h-full w-full"
         >
           <Image
             src={product.imageSrc}
@@ -269,7 +279,7 @@ export function ShopProductCard({
               className={`ny-img-secondary object-cover ${toneClass}`}
             />
           )}
-        </button>
+        </Link>
 
         {/* Top-Left Badge */}
         {product.badge && (
@@ -278,20 +288,34 @@ export function ShopProductCard({
           </span>
         )}
 
-        {/* Top-Right Wishlist Button (Desktop & Mobile) */}
-        <button
-          type="button"
-          onClick={() => onToggleSave(product.id)}
-          aria-pressed={isSaved}
-          aria-label={isSaved ? `Unsave ${product.name}` : `Save ${product.name}`}
-          className="ny-touch-pill absolute right-2 top-2 z-20 flex h-8 w-8 items-center justify-center rounded-full transition-transform active:scale-95 sm:right-2.5 sm:top-2.5"
-        >
-          <Heart
-            className={`h-3.5 w-3.5 transition-colors ${
-              isSaved ? "fill-[#c93b32] text-[#c93b32]" : ""
-            }`}
-          />
-        </button>
+        {/* Top-Right Controls: Wishlist + Optional Desktop Hover Quick Preview */}
+        <div className="absolute right-2 top-2 z-20 flex flex-col gap-1.5 sm:right-2.5 sm:top-2.5">
+          <button
+            type="button"
+            onClick={() => onToggleSave(product.id)}
+            aria-pressed={isSaved}
+            aria-label={isSaved ? `Unsave ${product.name}` : `Save ${product.name}`}
+            className="ny-touch-pill flex h-8 w-8 items-center justify-center rounded-full transition-transform active:scale-95"
+          >
+            <Heart
+              className={`h-3.5 w-3.5 transition-colors ${
+                isSaved ? "fill-[#c93b32] text-[#c93b32]" : ""
+              }`}
+            />
+          </button>
+
+          {onQuickView && (
+            <button
+              type="button"
+              onClick={() => onQuickView(product)}
+              aria-label={`Quick preview ${product.name}`}
+              title="Quick preview"
+              className="ny-touch-pill hidden h-8 w-8 items-center justify-center rounded-full opacity-0 transition-opacity duration-300 group-hover:opacity-100 focus-visible:opacity-100 lg:flex"
+            >
+              <Eye className="h-3.5 w-3.5" />
+            </button>
+          )}
+        </div>
 
         {/* Touch-Only Alternate View Flip Button */}
         {hasAlt && (
@@ -318,9 +342,9 @@ export function ShopProductCard({
           {trayOpen ? <X className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
         </button>
 
-        {/* Quick-Add Size Strip */}
+        {/* Quick-Add Size Strip (z-20 sibling above the card link) */}
         <div
-          className={`ny-quick-tray ny-tray-surface absolute inset-x-0 bottom-0 z-10 px-2.5 py-2.5 sm:px-3 ${
+          className={`ny-quick-tray ny-tray-surface absolute inset-x-0 bottom-0 z-20 px-2.5 py-2.5 sm:px-3 ${
             trayOpen ? "is-open pr-12" : ""
           }`}
         >
@@ -366,13 +390,12 @@ export function ShopProductCard({
       {/* Product Metadata Row */}
       <div className="mt-2.5 flex flex-col gap-1 sm:mt-3.5 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
         <div className="min-w-0">
-          <button
-            type="button"
-            onClick={() => onQuickView(product)}
-            className="ny-display block max-w-full truncate text-left text-xs font-medium tracking-[0.02em] text-[var(--fg-strong)] hover:underline sm:text-sm"
+          <Link
+            href={productHref}
+            className="ny-display block max-w-full truncate text-xs font-medium tracking-[0.02em] text-[var(--fg-strong)] hover:underline sm:text-sm"
           >
             {product.name}
-          </button>
+          </Link>
           <div className="mt-0.5 flex items-center gap-1.5 text-[10px] text-[var(--fg-soft)] sm:mt-1 sm:gap-2 sm:text-[11px]">
             <span
               className="ny-swatch h-2.5 w-2.5 shrink-0 rounded-full"

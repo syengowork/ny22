@@ -2,13 +2,16 @@
 
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import { motion, useReducedMotion } from "motion/react";
 import { Check, Eye, Plus, X } from "lucide-react";
 import { FadeIn } from "@/components/motion/fade-in";
+import { StreetArrowUpRightIcon } from "@/components/icons/street-icons";
 import {
   NAIROBI_EDITION_PRODUCTS,
   type EditionProduct,
 } from "@/data/lookbook";
+import { resolveCanonicalProduct } from "@/lib/shop-engine";
 
 export function NairobiEditionGrid() {
   return (
@@ -43,6 +46,16 @@ export function NairobiEditionGrid() {
             <ProductCard key={product.id} product={product} index={index} />
           ))}
         </div>
+
+        <div className="mt-10 flex justify-center sm:mt-14">
+          <Link
+            href="/shop?col=nairobi-edition"
+            className="ny-ulink inline-flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-[0.24em] text-[var(--fg-soft)] hover:text-[var(--fg-strong)]"
+          >
+            <span>Shop Full Nairobi Edition</span>
+            <StreetArrowUpRightIcon className="h-3.5 w-3.5" />
+          </Link>
+        </div>
       </div>
     </section>
   );
@@ -61,6 +74,18 @@ function ProductCard({ product, index }: ProductCardProps) {
   const [added, setAdded] = useState(false);
   const timerRef = useRef<number | null>(null);
 
+  const canonical = resolveCanonicalProduct({
+    id: product.id,
+    slug: product.slug,
+    name: product.name,
+    colorway: product.colorway,
+    imageSrc: product.imageSrc,
+  });
+
+  const targetId = canonical?.id ?? product.id;
+  const targetSlug = canonical?.slug ?? product.slug;
+  const productHref = `/shop/${targetSlug}`;
+
   useEffect(() => {
     return () => {
       if (timerRef.current !== null) {
@@ -76,13 +101,13 @@ function ProductCard({ product, index }: ProductCardProps) {
     window.dispatchEvent(
       new CustomEvent("ny:cart-add", {
         detail: {
-          id: product.id,
-          slug: product.slug,
-          name: product.name,
-          colorway: product.colorway,
+          id: targetId,
+          slug: targetSlug,
+          name: canonical?.name ?? product.name,
+          colorway: canonical?.colorway ?? product.colorway,
           size,
-          priceKes: product.priceKes,
-          imageSrc: product.imageSrc,
+          priceKes: canonical?.priceKes ?? product.priceKes,
+          imageSrc: product.imageSrc ?? canonical?.imageSrc,
         },
       })
     );
@@ -123,44 +148,50 @@ function ProductCard({ product, index }: ProductCardProps) {
           hasAlt ? "has-alt" : ""
         } ${showAltMobile ? "is-alt" : ""}`}
       >
-        {product.imageSrc ? (
-          <>
-            <Image
-              src={product.imageSrc}
-              alt={product.imageAlt}
-              fill
-              sizes="(min-width: 1536px) 340px, (min-width: 1024px) 25vw, 50vw"
-              style={{ objectPosition: product.objectPosition ?? "50% 50%" }}
-              className={`ny-img-primary object-cover ${toneClass}`}
-            />
-
-            {product.hoverImageSrc && (
+        <Link
+          href={productHref}
+          aria-label={`View ${product.name} (${product.colorway})`}
+          className="absolute inset-0 z-0 block h-full w-full"
+        >
+          {product.imageSrc ? (
+            <>
               <Image
-                src={product.hoverImageSrc}
-                alt={`${product.name} alternate view`}
+                src={product.imageSrc}
+                alt={product.imageAlt}
                 fill
                 sizes="(min-width: 1536px) 340px, (min-width: 1024px) 25vw, 50vw"
                 style={{ objectPosition: product.objectPosition ?? "50% 50%" }}
-                className={`ny-img-secondary object-cover ${toneClass}`}
+                className={`ny-img-primary object-cover ${toneClass}`}
               />
-            )}
-          </>
-        ) : (
-          <div className="ny-placeholder-frame flex h-full w-full flex-col items-center justify-center gap-4 p-5 text-center">
-            <Image
-              src="/logo.svg"
-              alt=""
-              width={96}
-              height={70}
-              unoptimized
-              aria-hidden="true"
-              className="ny-brand-mark h-9 w-auto opacity-20 transition-opacity duration-500 group-hover:opacity-35"
-            />
-            <span className="text-[10px] uppercase tracking-[0.24em] text-[var(--fg-subtle)]">
-              {product.colorway}
-            </span>
-          </div>
-        )}
+
+              {product.hoverImageSrc && (
+                <Image
+                  src={product.hoverImageSrc}
+                  alt={`${product.name} alternate view`}
+                  fill
+                  sizes="(min-width: 1536px) 340px, (min-width: 1024px) 25vw, 50vw"
+                  style={{ objectPosition: product.objectPosition ?? "50% 50%" }}
+                  className={`ny-img-secondary object-cover ${toneClass}`}
+                />
+              )}
+            </>
+          ) : (
+            <div className="ny-placeholder-frame flex h-full w-full flex-col items-center justify-center gap-4 p-5 text-center">
+              <Image
+                src="/logo.svg"
+                alt=""
+                width={96}
+                height={70}
+                unoptimized
+                aria-hidden="true"
+                className="ny-brand-mark h-9 w-auto opacity-20 transition-opacity duration-500 group-hover:opacity-35"
+              />
+              <span className="text-[10px] uppercase tracking-[0.24em] text-[var(--fg-subtle)]">
+                {product.colorway}
+              </span>
+            </div>
+          )}
+        </Link>
 
         {/* Minimal Top-Left Badge */}
         {product.badge && (
@@ -198,9 +229,9 @@ function ProductCard({ product, index }: ProductCardProps) {
           {trayOpen ? <X className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
         </button>
 
-        {/* Quick-Size Add Strip */}
+        {/* Quick-Size Add Strip (z-20 sibling above the image link) */}
         <div
-          className={`ny-quick-tray ny-tray-surface absolute inset-x-0 bottom-0 z-10 px-2.5 py-2.5 sm:px-3 ${
+          className={`ny-quick-tray ny-tray-surface absolute inset-x-0 bottom-0 z-20 px-2.5 py-2.5 sm:px-3 ${
             trayOpen ? "is-open pr-12" : ""
           }`}
         >
@@ -247,7 +278,9 @@ function ProductCard({ product, index }: ProductCardProps) {
       <div className="mt-2.5 flex flex-col gap-1 sm:mt-3.5 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
         <div className="min-w-0">
           <h3 className="ny-display truncate text-xs font-medium tracking-[0.02em] text-[var(--fg-strong)] sm:text-sm">
-            {product.name}
+            <Link href={productHref} className="hover:underline">
+              {product.name}
+            </Link>
           </h3>
           <div className="mt-0.5 flex items-center gap-1.5 text-[10px] text-[var(--fg-soft)] sm:mt-1 sm:gap-2 sm:text-[11px]">
             <span

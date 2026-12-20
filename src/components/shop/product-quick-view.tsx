@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
-import { AnimatePresence, motion } from "motion/react";
+import Link from "next/link";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Check, Heart, Ruler } from "lucide-react";
 import {
   StreetArrowUpRightIcon,
@@ -17,7 +18,6 @@ interface ProductQuickViewProps {
   isSaved: boolean;
   onToggleSave: (id: string) => void;
   onClose: () => void;
-  onSelectProduct: (product: ShopProduct) => void;
 }
 
 const SIZE_GUIDE_ROWS = [
@@ -32,17 +32,24 @@ export function ProductQuickView({
   isSaved,
   onToggleSave,
   onClose,
-  onSelectProduct,
 }: ProductQuickViewProps) {
+  const prefersReduced = useReducedMotion();
   const [activeImgIdx, setActiveImgIdx] = useState(0);
   const [selectedSize, setSelectedSize] = useState<string>("L");
   const [showSizeGuide, setShowSizeGuide] = useState(false);
   const [justAdded, setJustAdded] = useState(false);
+  const timerRef = useRef<number | null>(null);
 
   const recommendations = useMemo(
     () => (product ? getCompleteTheFit(product, SHOP_CATALOG, 3) : []),
     [product]
   );
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+    };
+  }, []);
 
   // Lock Lenis scroll & bind Escape while drawer is open
   useEffect(() => {
@@ -82,14 +89,12 @@ export function ProductQuickView({
       })
     );
     setJustAdded(true);
-    window.setTimeout(() => setJustAdded(false), 1600);
+    if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+    timerRef.current = window.setTimeout(() => {
+      setJustAdded(false);
+      timerRef.current = null;
+    }, 1600);
   };
-
-  const whatsappUrl = product
-    ? `https://wa.me/254704372003?text=${encodeURIComponent(
-        `Hi Nairobi Yetu, I'd like to order ${product.name} (${product.colorway}, Size ${effectiveSize}) — KES ${product.priceKes.toLocaleString()} [SKU: ${product.sku}]`
-      )}`
-    : "#";
 
   return (
     <AnimatePresence>
@@ -99,7 +104,7 @@ export function ProductQuickView({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.28 }}
+            transition={{ duration: prefersReduced ? 0.15 : 0.28 }}
             onClick={onClose}
             className="fixed inset-0 z-[75] bg-black/70 backdrop-blur-sm"
             aria-hidden="true"
@@ -108,26 +113,33 @@ export function ProductQuickView({
           <motion.aside
             role="dialog"
             aria-modal="true"
-            aria-label={`${product.name} Quick View`}
+            aria-label={`${product.name} Quick Preview`}
             initial={{ x: "100%" }}
             animate={{ x: 0 }}
             exit={{ x: "100%" }}
-            transition={{ duration: 0.42, ease: [0.16, 1, 0.3, 1] }}
+            transition={{
+              duration: prefersReduced ? 0.2 : 0.42,
+              ease: [0.16, 1, 0.3, 1],
+            }}
             data-lenis-prevent
-            className="ny-drawer ny-drawer--right fixed inset-y-0 right-0 z-[85] flex w-[min(96vw,540px)] flex-col overflow-hidden"
+            className="ny-drawer ny-drawer--right fixed inset-y-0 right-0 z-[85] flex w-[min(96vw,540px)] flex-col overflow-hidden overscroll-contain"
           >
             {/* Sticky Top Bar */}
             <div className="flex items-center justify-between border-b border-[var(--ny-line)] px-5 pb-4 pt-[calc(18px+var(--ny-safe-top))] sm:px-6">
-              <div>
+              <div className="min-w-0">
                 <p className="text-[9px] uppercase tracking-[0.26em] text-[var(--fg-subtle)]">
                   {product.collectionLabel} · {product.sku}
                 </p>
-                <h2 className="ny-display mt-0.5 text-sm font-medium uppercase tracking-[0.12em] text-[var(--fg-strong)]">
+                <Link
+                  href={`/shop/${product.slug}`}
+                  onClick={onClose}
+                  className="ny-display mt-0.5 block truncate text-sm font-medium uppercase tracking-[0.12em] text-[var(--fg-strong)] hover:underline"
+                >
                   {product.name}
-                </h2>
+                </Link>
               </div>
 
-              <div className="flex items-center gap-1.5">
+              <div className="flex shrink-0 items-center gap-1.5">
                 <button
                   type="button"
                   onClick={() => onToggleSave(product.id)}
@@ -144,7 +156,7 @@ export function ProductQuickView({
                 <button
                   type="button"
                   onClick={onClose}
-                  aria-label="Close product quick view"
+                  aria-label="Close quick preview"
                   className="ny-icon-btn"
                 >
                   <StreetCloseIcon className="h-[18px] w-[18px]" />
@@ -153,9 +165,13 @@ export function ProductQuickView({
             </div>
 
             {/* Scrollable Body */}
-            <div className="flex-1 overflow-y-auto px-5 py-5 pb-[calc(28px+var(--ny-safe-bottom))] sm:px-6">
-              {/* Primary Image + Thumbnail Strip */}
-              <div className="relative aspect-[4/5] w-full overflow-hidden bg-[var(--ny-surface)]">
+            <div className="flex-1 overflow-y-auto overscroll-contain px-5 py-5 pb-[calc(28px+var(--ny-safe-bottom))] sm:px-6">
+              {/* Primary Image → Links to Full Product Page */}
+              <Link
+                href={`/shop/${product.slug}`}
+                onClick={onClose}
+                className="relative block aspect-[4/5] w-full overflow-hidden bg-[var(--ny-surface)]"
+              >
                 <Image
                   src={product.gallery[effectiveIdx].src}
                   alt={product.gallery[effectiveIdx].alt}
@@ -176,7 +192,7 @@ export function ProductQuickView({
                     {product.badge}
                   </span>
                 )}
-              </div>
+              </Link>
 
               {product.gallery.length > 1 && (
                 <div className="mt-2.5 grid grid-cols-4 gap-2">
@@ -314,28 +330,31 @@ export function ProductQuickView({
                   )}
                 </button>
 
-                <a
-                  href={whatsappUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-full border border-[var(--ny-line-strong)] text-[11px] font-medium uppercase tracking-[0.18em] text-[var(--fg)] transition-colors hover:border-[var(--fg-strong)] hover:text-[var(--fg-strong)]"
-                >
-                  <span>Instant WhatsApp Order</span>
-                  <StreetArrowUpRightIcon className="h-3.5 w-3.5" />
-                </a>
+                <div className="grid grid-cols-2 gap-2">
+                  <Link
+                    href={`/shop/${product.slug}`}
+                    onClick={onClose}
+                    className="inline-flex h-11 items-center justify-center gap-1.5 rounded-full border border-[var(--ny-line-strong)] px-3 text-[10px] font-medium uppercase tracking-[0.16em] text-[var(--fg-strong)] transition-colors hover:border-[var(--fg-strong)]"
+                  >
+                    <span>Full Details</span>
+                    <StreetArrowUpRightIcon className="h-3.5 w-3.5" />
+                  </Link>
+
+                  <Link
+                    href="/checkout"
+                    onClick={() => {
+                      if (!justAdded) handleAddToBag();
+                      onClose();
+                    }}
+                    className="inline-flex h-11 items-center justify-center gap-1.5 rounded-full border border-[var(--ny-line-strong)] px-3 text-[10px] font-medium uppercase tracking-[0.16em] text-[var(--fg-strong)] transition-colors hover:border-[var(--fg-strong)]"
+                  >
+                    <span>Checkout</span>
+                    <StreetArrowUpRightIcon className="h-3.5 w-3.5" />
+                  </Link>
+                </div>
               </div>
 
-              {/* Construction Specs */}
-              <ul className="mt-6 space-y-2 border-t border-[var(--ny-line)] pt-5 text-xs text-[var(--fg-soft)]">
-                {product.details.map((line) => (
-                  <li key={line} className="flex items-start gap-2.5">
-                    <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-[var(--fg-strong)]" />
-                    <span>{line}</span>
-                  </li>
-                ))}
-              </ul>
-
-              {/* Algorithmic "Complete the 047 Fit" Cross-Sell */}
+              {/* Algorithmic "Complete the 047 Fit" → Opens Product Slug Pages */}
               {recommendations.length > 0 && (
                 <div className="mt-8 border-t border-[var(--ny-line)] pt-6">
                   <p className="text-[10px] font-semibold uppercase tracking-[0.26em] text-[var(--fg-subtle)]">
@@ -343,15 +362,11 @@ export function ProductQuickView({
                   </p>
                   <div className="mt-3.5 grid grid-cols-3 gap-2.5">
                     {recommendations.map((rec) => (
-                      <button
+                      <Link
                         key={rec.id}
-                        type="button"
-                        onClick={() => {
-                          setActiveImgIdx(0);
-                          setShowSizeGuide(false);
-                          onSelectProduct(rec);
-                        }}
-                        className="group text-left"
+                        href={`/shop/${rec.slug}`}
+                        onClick={onClose}
+                        className="group block text-left"
                       >
                         <div className="relative aspect-[3/4] w-full overflow-hidden bg-[var(--ny-surface)]">
                           <Image
@@ -363,13 +378,13 @@ export function ProductQuickView({
                             className="object-cover transition-transform duration-500 group-hover:scale-105"
                           />
                         </div>
-                        <p className="ny-display mt-1.5 truncate text-[11px] font-medium text-[var(--fg-strong)]">
+                        <p className="ny-display mt-1.5 truncate text-[11px] font-medium text-[var(--fg-strong)] group-hover:underline">
                           {rec.name}
                         </p>
                         <p className="ny-tnum text-[10px] text-[var(--fg-soft)]">
                           KES {rec.priceKes.toLocaleString()}
                         </p>
-                      </button>
+                      </Link>
                     ))}
                   </div>
                 </div>

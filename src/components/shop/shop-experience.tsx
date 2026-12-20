@@ -13,9 +13,13 @@ import {
 import {
   CATALOG_PRICE_BOUNDS,
   DEFAULT_FILTER_STATE,
+  getSavedServerSnapshot,
+  getSavedSnapshot,
   parseShopSearchParams,
   runShopEngine,
   serializeShopState,
+  subscribeSaved,
+  toggleSavedId,
   type ShopFilterState,
   type ShopLayoutMode,
   type ShopSortId,
@@ -29,55 +33,6 @@ import {
 import { ActiveFiltersBar } from "@/components/shop/active-filters-bar";
 import { ShopProductCard } from "@/components/shop/shop-product-card";
 import { ProductQuickView } from "@/components/shop/product-quick-view";
-
-// Tiny external store for persistent Wishlist (zero React 19 hydration issues)
-const SAVED_KEY = "ny-saved-v1";
-const EMPTY_SAVED: string[] = [];
-let savedCache: string[] = EMPTY_SAVED;
-let savedHydrated = false;
-const savedListeners = new Set<() => void>();
-
-function hydrateSaved() {
-  if (savedHydrated || typeof window === "undefined") return;
-  savedHydrated = true;
-  try {
-    const raw = window.localStorage.getItem(SAVED_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed)) savedCache = parsed;
-    }
-  } catch {
-    savedCache = EMPTY_SAVED;
-  }
-}
-
-function subscribeSaved(cb: () => void) {
-  hydrateSaved();
-  savedListeners.add(cb);
-  return () => {
-    savedListeners.delete(cb);
-  };
-}
-
-function getSavedSnapshot() {
-  hydrateSaved();
-  return savedCache;
-}
-
-function toggleSavedId(id: string) {
-  hydrateSaved();
-  savedCache = savedCache.includes(id)
-    ? savedCache.filter((x) => x !== id)
-    : [...savedCache, id];
-  if (typeof window !== "undefined") {
-    try {
-      window.localStorage.setItem(SAVED_KEY, JSON.stringify(savedCache));
-    } catch {
-      // Ignore storage quota restrictions
-    }
-  }
-  savedListeners.forEach((l) => l());
-}
 
 function toggleArrayItem<T>(list: T[], item: T): T[] {
   return list.includes(item) ? list.filter((x) => x !== item) : [...list, item];
@@ -100,7 +55,7 @@ export function ShopExperience() {
   const savedIds = useSyncExternalStore(
     subscribeSaved,
     getSavedSnapshot,
-    () => EMPTY_SAVED
+    getSavedServerSnapshot
   );
 
   // Sync filter changes cleanly to URL query string (shareable & history-safe)
@@ -186,10 +141,10 @@ export function ShopExperience() {
     layout === "list"
       ? "flex flex-col gap-6"
       : layout === "grid-3"
-      ? "grid grid-cols-2 gap-x-3.5 gap-y-10 sm:gap-x-6 sm:gap-y-12 xl:grid-cols-3"
-      : sidebarOpenDesktop
-      ? "grid grid-cols-2 gap-x-3 gap-y-9 sm:gap-x-5 sm:gap-y-12 xl:grid-cols-3 2xl:grid-cols-4"
-      : "grid grid-cols-2 gap-x-3 gap-y-9 sm:gap-x-5 sm:gap-y-12 lg:grid-cols-4";
+        ? "grid grid-cols-2 gap-x-3.5 gap-y-10 sm:gap-x-6 sm:gap-y-12 xl:grid-cols-3"
+        : sidebarOpenDesktop
+          ? "grid grid-cols-2 gap-x-3 gap-y-9 sm:gap-x-5 sm:gap-y-12 xl:grid-cols-3 2xl:grid-cols-4"
+          : "grid grid-cols-2 gap-x-3 gap-y-9 sm:gap-x-5 sm:gap-y-12 lg:grid-cols-4";
 
   return (
     <div className="ny-section min-h-screen w-full">
@@ -349,13 +304,12 @@ export function ShopExperience() {
         onResetAll={handleResetAll}
       />
 
-      {/* Slide-Over Product Quick-View & Complete-the-Fit Drawer */}
+      {/* Optional Desktop Quick-Preview Drawer (Triggered only via Eye icon) */}
       <ProductQuickView
         product={quickViewProduct}
         isSaved={quickViewProduct ? savedIds.includes(quickViewProduct.id) : false}
         onToggleSave={toggleSavedId}
         onClose={() => setQuickViewProduct(null)}
-        onSelectProduct={setQuickViewProduct}
       />
     </div>
   );

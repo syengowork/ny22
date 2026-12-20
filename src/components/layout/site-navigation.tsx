@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
+  Suspense,
   useEffect,
   useMemo,
   useRef,
@@ -31,6 +32,7 @@ import {
   removeFromCart,
   subscribeCart,
   updateCartQty,
+  type CartAddPayload,
 } from "@/lib/cart-store";
 import { DEFAULT_FILTER_STATE, runShopEngine } from "@/lib/shop-engine";
 
@@ -38,8 +40,8 @@ type BottomTab = "explore" | "home" | "shop";
 
 const DRAWER_LINKS = [
   { label: "Shop All Archive", tag: "00", href: "/shop", note: "Search, Filter & Sort Catalog" },
-  { label: "3D Showroom", tag: "01", href: "#showroom", note: "Interactive Garment Rack" },
   { label: "Runway / Studio", tag: "01", href: "/explore", note: "Model Lookbook & Social Motion" },
+  { label: "3D Showroom", tag: "02", href: "#showroom", note: "Interactive Garment Rack" },
   { label: "Nairobi Edition", tag: "03", href: "#nairobi-edition", note: "300 GSM Heavy Boxy Tees" },
   { label: "Campaign Film", tag: "04", href: "#campaign", note: "Drop 01 Motion" },
   { label: "047 Jerseys", tag: "05", href: "#jersey", note: "Jacquard Striped Kits" },
@@ -55,7 +57,106 @@ const QUICK_SEARCH_TAGS = [
   "Canvas Tote",
 ];
 
+/**
+ * Self-contained Suspense wrapper prevents Next.js 16 Cache Components
+ * `CLIENT_HOOK_DYNAMIC` blocking-route errors on dynamic segments like `/shop/[slug]`.
+ */
 export function SiteNavigation() {
+  return (
+    <Suspense fallback={<SiteNavigationShell />}>
+      <SiteNavigationInner />
+    </Suspense>
+  );
+}
+
+/** Static, zero-CLS fallback matching exact header & mobile dock geometry during prerender */
+function SiteNavigationShell() {
+  return (
+    <>
+      <header className="ny-header fixed inset-x-0 top-0 z-50">
+        <div className="ny-header__inner relative mx-auto grid w-full max-w-[1480px] grid-cols-[1fr_auto_1fr] items-center px-[var(--ny-gutter)]">
+          <div className="flex items-center gap-1.5 sm:gap-2.5 lg:gap-4 xl:gap-5">
+            <span className="ny-icon-btn" aria-hidden="true">
+              <StreetMenuIcon className="h-[19px] w-[19px]" />
+            </span>
+            <nav aria-label="Primary navigation" className="hidden items-center gap-4 lg:flex xl:gap-5">
+              <Link
+                href="/explore"
+                className="ny-ulink text-[11px] font-medium uppercase tracking-[0.24em] opacity-75"
+              >
+                Explore
+              </Link>
+              <Link
+                href="/shop"
+                className="ny-ulink text-[11px] font-medium uppercase tracking-[0.24em] opacity-75"
+              >
+                Shop
+              </Link>
+            </nav>
+            <span className="ny-icon-btn" aria-hidden="true">
+              <StreetSearchIcon className="h-[18px] w-[18px]" />
+            </span>
+          </div>
+
+          <Link href="/" aria-label="Nairobi Yetu — Home" className="ny-header__logo justify-self-center">
+            <Image
+              src="/logo.svg"
+              alt="Nairobi Yetu"
+              width={112}
+              height={42}
+              priority
+              unoptimized
+              className="ny-brand-mark h-7 w-auto object-contain sm:h-8 md:h-9"
+            />
+          </Link>
+
+          <div className="flex items-center justify-end gap-1.5 sm:gap-2.5">
+            <span className="ny-icon-btn" aria-hidden="true">
+              <StreetBagIcon className="h-[19px] w-[19px]" />
+            </span>
+            <span className="ny-icon-btn" aria-hidden="true">
+              <StreetThemeIcon className="h-[18px] w-[18px]" />
+            </span>
+          </div>
+        </div>
+      </header>
+
+      <nav aria-label="Mobile quick navigation" className="ny-bottom-nav fixed z-40 lg:hidden">
+        <div className="ny-bottom-nav__bar grid grid-cols-3 items-center">
+          <Link
+            href="/explore"
+            className="flex flex-col items-center justify-center gap-1 py-2 opacity-60"
+          >
+            <StreetExploreIcon className="h-[19px] w-[19px]" />
+            <span className="ny-display text-[9px] font-medium uppercase tracking-[0.22em]">
+              Explore
+            </span>
+          </Link>
+          <Link
+            href="/"
+            className="flex flex-col items-center justify-center gap-1 py-2 opacity-60"
+          >
+            <StreetHomeIcon className="h-[20px] w-[20px]" />
+            <span className="ny-display text-[9px] font-medium uppercase tracking-[0.22em]">
+              Home
+            </span>
+          </Link>
+          <Link
+            href="/shop"
+            className="flex flex-col items-center justify-center gap-1 py-2 opacity-60"
+          >
+            <StreetShopIcon className="h-[19px] w-[19px]" />
+            <span className="ny-display text-[9px] font-medium uppercase tracking-[0.22em]">
+              Shop
+            </span>
+          </Link>
+        </div>
+      </nav>
+    </>
+  );
+}
+
+function SiteNavigationInner() {
   const prefersReduced = useReducedMotion();
   const pathname = usePathname() ?? "/";
   const router = useRouter();
@@ -66,6 +167,10 @@ export function SiteNavigation() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState("");
 
+  // Instant floating "Proceed to Checkout" bar triggered on ny:cart-add
+  const [justAddedItem, setJustAddedItem] = useState<CartAddPayload | null>(null);
+  const [checkoutBarDismissed, setCheckoutBarDismissed] = useState(false);
+
   const desktopSearchWrapRef = useRef<HTMLDivElement | null>(null);
   const mobileSearchBarRef = useRef<HTMLFormElement | null>(null);
   const mobileSearchPanelRef = useRef<HTMLDivElement | null>(null);
@@ -74,16 +179,20 @@ export function SiteNavigation() {
   const menuCloseRef = useRef<HTMLButtonElement | null>(null);
   const cartCloseRef = useRef<HTMLButtonElement | null>(null);
   const prevLockRef = useRef(false);
+  const justAddedTimerRef = useRef<number | null>(null);
 
-  // Route-locked active tab: never oscillates during scroll
   const isShopRoute = pathname.startsWith("/shop");
   const isExploreRoute = pathname.startsWith("/explore");
+  const isCheckoutOrTrack =
+    pathname.startsWith("/checkout") || pathname.startsWith("/track-order");
+
   const activeTab: BottomTab = isShopRoute
     ? "shop"
     : isExploreRoute
       ? "explore"
       : "home";
-  const headerElevated = scrolled || isShopRoute || isExploreRoute || searchOpen;
+  const headerElevated =
+    scrolled || isShopRoute || isExploreRoute || isCheckoutOrTrack || searchOpen;
 
   const cartItems = useSyncExternalStore(
     subscribeCart,
@@ -113,7 +222,41 @@ export function SiteNavigation() {
     };
   }, [query]);
 
-  // Lock Lenis smooth scroll only when drawer lock state actually transitions
+  // Listen to global cart events so adding any item reveals the floating Checkout Bar
+  useEffect(() => {
+    const onCartAdd = (e: Event) => {
+      const detail = (e as CustomEvent<CartAddPayload>).detail;
+      if (!detail?.id) return;
+      setCheckoutBarDismissed(false);
+      setJustAddedItem(detail);
+
+      if (justAddedTimerRef.current !== null) {
+        window.clearTimeout(justAddedTimerRef.current);
+      }
+      justAddedTimerRef.current = window.setTimeout(() => {
+        setJustAddedItem(null);
+        justAddedTimerRef.current = null;
+      }, 4500);
+    };
+
+    const onCartOpen = () => {
+      setMenuOpen(false);
+      setSearchOpen(false);
+      setCartOpen(true);
+    };
+
+    window.addEventListener("ny:cart-add", onCartAdd);
+    window.addEventListener("ny:cart-open", onCartOpen);
+    return () => {
+      window.removeEventListener("ny:cart-add", onCartAdd);
+      window.removeEventListener("ny:cart-open", onCartOpen);
+      if (justAddedTimerRef.current !== null) {
+        window.clearTimeout(justAddedTimerRef.current);
+      }
+    };
+  }, []);
+
+  // Lock Lenis smooth scroll only when drawer lock state transitions
   useEffect(() => {
     const locked = menuOpen || cartOpen;
     if (locked !== prevLockRef.current) {
@@ -141,7 +284,7 @@ export function SiteNavigation() {
     return () => window.clearTimeout(id);
   }, [cartOpen]);
 
-  // Focus whichever search input is visible for the active viewport
+  // Focus active search input
   useEffect(() => {
     if (!searchOpen) return;
     const id = window.setTimeout(() => {
@@ -151,7 +294,7 @@ export function SiteNavigation() {
     return () => window.clearTimeout(id);
   }, [searchOpen]);
 
-  // Lightweight header glass elevation listener (zero section-ID DOM reads)
+  // Lightweight header elevation listener
   useEffect(() => {
     const updateScrolled = () => {
       const next = window.scrollY > 36;
@@ -166,7 +309,7 @@ export function SiteNavigation() {
     };
   }, []);
 
-  // Close open overlays on Escape, outside pointer-down, or browser Back/Forward
+  // Global Escape & browser Back/Forward overlay dismissal
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
@@ -175,8 +318,25 @@ export function SiteNavigation() {
       setCartOpen(false);
     };
 
+    const onPopState = () => {
+      setSearchOpen(false);
+      setMenuOpen(false);
+      setCartOpen(false);
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("popstate", onPopState);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("popstate", onPopState);
+    };
+  }, []);
+
+  // Scoped outside-click dismissal active only while search is open
+  useEffect(() => {
+    if (!searchOpen) return;
+
     const onPointerDown = (e: PointerEvent) => {
-      if (!searchOpen) return;
       const target = e.target as Node;
       const insideDesktop = desktopSearchWrapRef.current?.contains(target) ?? false;
       const insideMobileBar = mobileSearchBarRef.current?.contains(target) ?? false;
@@ -187,20 +347,8 @@ export function SiteNavigation() {
       }
     };
 
-    const onPopState = () => {
-      setSearchOpen(false);
-      setMenuOpen(false);
-      setCartOpen(false);
-    };
-
-    window.addEventListener("keydown", onKeyDown);
     document.addEventListener("pointerdown", onPointerDown);
-    window.addEventListener("popstate", onPopState);
-    return () => {
-      window.removeEventListener("keydown", onKeyDown);
-      document.removeEventListener("pointerdown", onPointerDown);
-      window.removeEventListener("popstate", onPopState);
-    };
+    return () => document.removeEventListener("pointerdown", onPointerDown);
   }, [searchOpen]);
 
   const toggleTheme = () => {
@@ -267,21 +415,14 @@ export function SiteNavigation() {
     }
   };
 
-  const buildProductSearchHref = (product: ShopProduct) =>
-    `/shop?q=${encodeURIComponent(`${product.name} ${product.colorFamily}`)}`;
+  const buildProductSearchHref = (product: ShopProduct) => `/shop/${product.slug}`;
 
-  const buildWhatsAppOrderUrl = () => {
-    const lines = cartItems.map(
-      (i) =>
-        `• ${i.name} (${i.colorway}, Size ${i.size}) x${i.qty} — KES ${(
-          i.priceKes * i.qty
-        ).toLocaleString()}`
-    );
-    const text = `Hi Nairobi Yetu, I'd like to order:\n${lines.join(
-      "\n"
-    )}\n\nTotal: KES ${cartSubtotal.toLocaleString()}`;
-    return `https://wa.me/254704372003?text=${encodeURIComponent(text)}`;
-  };
+  const showFloatingCheckoutBar =
+    cartCount > 0 &&
+    !isCheckoutOrTrack &&
+    !cartOpen &&
+    !menuOpen &&
+    !checkoutBarDismissed;
 
   return (
     <>
@@ -609,6 +750,76 @@ export function SiteNavigation() {
       </header>
 
       {/* ====================================================================
+          INSTANT FLOATING "PROCEED TO CHECKOUT" BAR (Appears when bag has items)
+         ==================================================================== */}
+      <AnimatePresence>
+        {showFloatingCheckoutBar && (
+          <motion.div
+            initial={prefersReduced ? { opacity: 0 } : { opacity: 0, y: 18, scale: 0.96 }}
+            animate={prefersReduced ? { opacity: 1 } : { opacity: 1, y: 0, scale: 1 }}
+            exit={prefersReduced ? { opacity: 0 } : { opacity: 0, y: 14, scale: 0.96 }}
+            transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
+            className="pointer-events-none fixed inset-x-3 bottom-[calc(var(--ny-bottom-nav-offset)+6px)] z-40 flex justify-center lg:inset-x-auto lg:bottom-6 lg:right-6"
+          >
+            <div className="ny-popover pointer-events-auto flex w-full max-w-[420px] items-center justify-between gap-2.5 rounded-full py-1.5 pl-2.5 pr-1.5 sm:gap-3 lg:w-auto lg:max-w-none">
+              <button
+                type="button"
+                onClick={() => setCartOpen(true)}
+                className="flex min-w-0 items-center gap-2.5 text-left"
+                aria-label="Review shopping bag"
+              >
+                <span className="relative flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[var(--ny-surface)]">
+                  {justAddedItem?.imageSrc ? (
+                    <Image
+                      src={justAddedItem.imageSrc}
+                      alt={justAddedItem.name}
+                      fill
+                      sizes="32px"
+                      className="object-cover"
+                    />
+                  ) : (
+                    <StreetBagIcon className="h-4 w-4 text-[var(--fg-strong)]" />
+                  )}
+                </span>
+                <div className="min-w-0 pr-1">
+                  <p className="truncate text-[9px] font-semibold uppercase tracking-[0.2em] text-[var(--fg-soft)]">
+                    {justAddedItem
+                      ? `Added · Size ${justAddedItem.size}`
+                      : `Bag · ${cartCount} ${cartCount === 1 ? "Piece" : "Pieces"}`}
+                  </p>
+                  <p className="ny-tnum truncate text-xs font-semibold text-[var(--fg-strong)]">
+                    KES {cartSubtotal.toLocaleString("en-KE")}
+                  </p>
+                </div>
+              </button>
+
+              <div className="flex shrink-0 items-center gap-1">
+                <Link
+                  href="/checkout"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    navigateTo("/checkout");
+                  }}
+                  className="ny-pill min-h-[34px] px-3.5 text-[10px]"
+                >
+                  <span>Checkout</span>
+                  <StreetArrowUpRightIcon className="h-3.5 w-3.5" />
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => setCheckoutBarDismissed(true)}
+                  aria-label="Hide checkout shortcut"
+                  className="flex h-7 w-7 items-center justify-center rounded-full text-[var(--fg-subtle)] transition-colors hover:text-[var(--fg-strong)]"
+                >
+                  <StreetCloseIcon className="h-3 w-3" />
+                </button>
+              </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* ====================================================================
           MOBILE / FLIP / FOLD / IPAD ERGONOMIC BOTTOM NAV (Explore · Home · Shop)
          ==================================================================== */}
       <nav
@@ -701,7 +912,9 @@ export function SiteNavigation() {
 
                 <ul className="mt-4 divide-y divide-[var(--ny-line)]">
                   {DRAWER_LINKS.map((item, idx) => {
-                    const isCurrent = item.href === "/shop" && isShopRoute;
+                    const isCurrent =
+                      (item.href === "/shop" && isShopRoute) ||
+                      (item.href === "/explore" && isExploreRoute);
                     return (
                       <motion.li
                         key={item.href}
@@ -759,7 +972,7 @@ export function SiteNavigation() {
                   </a>
                 </div>
                 <p className="mt-3 text-[10px] uppercase tracking-[0.22em] text-[var(--fg-subtle)]">
-                  Nairobi, Kenya · Same-Day CBD &amp; Westlands Dispatch
+                  Nairobi, Kenya · Same-Day CBD &amp; Worldwide Dispatch
                 </p>
               </div>
             </motion.aside>
@@ -768,7 +981,7 @@ export function SiteNavigation() {
       </AnimatePresence>
 
       {/* ====================================================================
-          RIGHT SLIDE-IN SHOPPING BAG DRAWER (Synced with Quick Add)
+          RIGHT SLIDE-IN SHOPPING BAG DRAWER (Synced with Checkout)
          ==================================================================== */}
       <AnimatePresence>
         {cartOpen && (
@@ -835,82 +1048,99 @@ export function SiteNavigation() {
               ) : (
                 <>
                   <ul className="flex-1 divide-y divide-[var(--ny-line)] overflow-y-auto overscroll-contain py-3">
-                    {cartItems.map((item) => (
-                      <li key={item.key} className="flex gap-3.5 py-4">
-                        <div className="relative h-20 w-16 shrink-0 overflow-hidden bg-[var(--ny-surface)]">
-                          {item.imageSrc ? (
-                            <Image
-                              src={item.imageSrc}
-                              alt={item.name}
-                              fill
-                              sizes="64px"
-                              className="object-cover"
-                            />
-                          ) : (
-                            <div className="flex h-full w-full items-center justify-center">
+                    {cartItems.map((item) => {
+                      const itemHref = item.slug ? `/shop/${item.slug}` : "/shop";
+                      return (
+                        <li key={item.key} className="flex gap-3.5 py-4">
+                          <Link
+                            href={itemHref}
+                            onClick={(e) => {
+                              e.preventDefault();
+                              navigateTo(itemHref);
+                            }}
+                            className="relative h-20 w-16 shrink-0 overflow-hidden bg-[var(--ny-surface)]"
+                          >
+                            {item.imageSrc ? (
                               <Image
-                                src="/logo.svg"
-                                alt=""
-                                width={40}
-                                height={16}
-                                unoptimized
-                                aria-hidden="true"
-                                className="ny-brand-mark h-5 w-auto opacity-30"
+                                src={item.imageSrc}
+                                alt={item.name}
+                                fill
+                                sizes="64px"
+                                className="object-cover"
                               />
-                            </div>
-                          )}
-                        </div>
+                            ) : (
+                              <div className="flex h-full w-full items-center justify-center">
+                                <Image
+                                  src="/logo.svg"
+                                  alt=""
+                                  width={40}
+                                  height={16}
+                                  unoptimized
+                                  aria-hidden="true"
+                                  className="ny-brand-mark h-5 w-auto opacity-30"
+                                />
+                              </div>
+                            )}
+                          </Link>
 
-                        <div className="flex min-w-0 flex-1 flex-col justify-between">
-                          <div className="flex items-start justify-between gap-2">
-                            <div className="min-w-0">
-                              <p className="ny-display truncate text-xs font-medium uppercase tracking-[0.06em] text-[var(--fg-strong)]">
-                                {item.name}
-                              </p>
-                              <p className="mt-0.5 truncate text-[11px] text-[var(--fg-soft)]">
-                                {item.colorway} · Size {item.size}
-                              </p>
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() => removeFromCart(item.key)}
-                              aria-label={`Remove ${item.name}`}
-                              className="p-1.5 text-[var(--fg-subtle)] transition-colors hover:text-[var(--fg-strong)]"
-                            >
-                              <StreetCloseIcon className="h-3.5 w-3.5" />
-                            </button>
-                          </div>
-
-                          <div className="flex items-center justify-between pt-2">
-                            <div className="inline-flex items-center border border-[var(--ny-line-strong)]">
+                          <div className="flex min-w-0 flex-1 flex-col justify-between">
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="min-w-0">
+                                <Link
+                                  href={itemHref}
+                                  onClick={(e) => {
+                                    e.preventDefault();
+                                    navigateTo(itemHref);
+                                  }}
+                                  className="ny-display block truncate text-xs font-medium uppercase tracking-[0.06em] text-[var(--fg-strong)] hover:underline"
+                                >
+                                  {item.name}
+                                </Link>
+                                <p className="mt-0.5 truncate text-[11px] text-[var(--fg-soft)]">
+                                  {item.colorway} · Size {item.size}
+                                </p>
+                              </div>
                               <button
                                 type="button"
-                                onClick={() => updateCartQty(item.key, -1)}
-                                aria-label="Decrease quantity"
-                                className="flex h-8 w-8 items-center justify-center text-xs transition-colors hover:bg-[var(--ny-surface)] sm:h-7 sm:w-7"
+                                onClick={() => removeFromCart(item.key)}
+                                aria-label={`Remove ${item.name}`}
+                                className="p-1.5 text-[var(--fg-subtle)] transition-colors hover:text-[var(--fg-strong)]"
                               >
-                                −
+                                <StreetCloseIcon className="h-3.5 w-3.5" />
                               </button>
-                              <span className="ny-tnum px-2.5 text-[11px]">
-                                {item.qty}
+                            </div>
+
+                            <div className="flex items-center justify-between pt-2">
+                              <div className="inline-flex items-center border border-[var(--ny-line-strong)]">
+                                <button
+                                  type="button"
+                                  onClick={() => updateCartQty(item.key, -1)}
+                                  aria-label="Decrease quantity"
+                                  className="flex h-8 w-8 items-center justify-center text-xs transition-colors hover:bg-[var(--ny-surface)] sm:h-7 sm:w-7"
+                                >
+                                  −
+                                </button>
+                                <span className="ny-tnum px-2.5 text-[11px]">
+                                  {item.qty}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => updateCartQty(item.key, 1)}
+                                  aria-label="Increase quantity"
+                                  className="flex h-8 w-8 items-center justify-center text-xs transition-colors hover:bg-[var(--ny-surface)] sm:h-7 sm:w-7"
+                                >
+                                  +
+                                </button>
+                              </div>
+
+                              <span className="ny-tnum text-xs font-medium text-[var(--fg-strong)]">
+                                KES {(item.priceKes * item.qty).toLocaleString()}
                               </span>
-                              <button
-                                type="button"
-                                onClick={() => updateCartQty(item.key, 1)}
-                                aria-label="Increase quantity"
-                                className="flex h-8 w-8 items-center justify-center text-xs transition-colors hover:bg-[var(--ny-surface)] sm:h-7 sm:w-7"
-                              >
-                                +
-                              </button>
                             </div>
-
-                            <span className="ny-tnum text-xs font-medium text-[var(--fg-strong)]">
-                              KES {(item.priceKes * item.qty).toLocaleString()}
-                            </span>
                           </div>
-                        </div>
-                      </li>
-                    ))}
+                        </li>
+                      );
+                    })}
                   </ul>
 
                   <div className="border-t border-[var(--ny-line)] pt-4">
@@ -921,19 +1151,18 @@ export function SiteNavigation() {
                       </span>
                     </div>
                     <p className="mt-1 text-[10px] uppercase tracking-[0.16em] text-[var(--fg-subtle)]">
-                      M-Pesa &amp; Nairobi rider dispatch calculated at confirmation
+                      M-Pesa, Card &amp; Apple Pay · Worldwide shipping calculated at checkout
                     </p>
 
                     <div className="mt-4 flex flex-col gap-2.5">
-                      <a
-                        href={buildWhatsAppOrderUrl()}
-                        target="_blank"
-                        rel="noopener noreferrer"
+                      <button
+                        type="button"
+                        onClick={() => navigateTo("/checkout")}
                         className="ny-pill w-full py-3"
                       >
-                        <span>Order via WhatsApp</span>
+                        <span>Proceed to Checkout</span>
                         <StreetArrowUpRightIcon className="h-3.5 w-3.5" />
-                      </a>
+                      </button>
                       <button
                         type="button"
                         onClick={clearCart}

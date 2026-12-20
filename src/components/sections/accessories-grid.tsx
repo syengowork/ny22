@@ -2,13 +2,16 @@
 
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import { motion, useReducedMotion } from "motion/react";
 import { Check, Eye, Plus, X } from "lucide-react";
 import { FadeIn } from "@/components/motion/fade-in";
+import { StreetArrowUpRightIcon } from "@/components/icons/street-icons";
 import {
   ACCESSORY_PRODUCTS,
   type AccessoryProduct,
 } from "@/data/accessories";
+import { resolveCanonicalProduct } from "@/lib/shop-engine";
 
 export function AccessoriesGrid() {
   return (
@@ -43,6 +46,16 @@ export function AccessoriesGrid() {
             <AccessoryCard key={item.id} item={item} index={index} />
           ))}
         </div>
+
+        <div className="mt-10 flex justify-center sm:mt-14">
+          <Link
+            href="/shop?cat=headwear,bags"
+            className="ny-ulink inline-flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-[0.24em] text-[var(--fg-soft)] hover:text-[var(--fg-strong)]"
+          >
+            <span>Shop All Headwear &amp; Totes</span>
+            <StreetArrowUpRightIcon className="h-3.5 w-3.5" />
+          </Link>
+        </div>
       </div>
     </section>
   );
@@ -60,6 +73,18 @@ function AccessoryCard({ item, index }: AccessoryCardProps) {
   const [added, setAdded] = useState(false);
   const timerRef = useRef<number | null>(null);
 
+  const canonical = resolveCanonicalProduct({
+    id: item.id,
+    slug: item.slug,
+    name: item.name,
+    colorway: item.colorway,
+    imageSrc: item.imageSrc,
+  });
+
+  const targetId = canonical?.id ?? item.id;
+  const targetSlug = canonical?.slug ?? item.slug;
+  const productHref = `/shop/${targetSlug}`;
+
   useEffect(() => {
     return () => {
       if (timerRef.current !== null) {
@@ -74,12 +99,12 @@ function AccessoryCard({ item, index }: AccessoryCardProps) {
     window.dispatchEvent(
       new CustomEvent("ny:cart-add", {
         detail: {
-          id: item.id,
-          slug: item.slug,
-          name: item.name,
-          colorway: item.colorway,
+          id: targetId,
+          slug: targetSlug,
+          name: canonical?.name ?? item.name,
+          colorway: canonical?.colorway ?? item.colorway,
           size: "OS",
-          priceKes: item.priceKes,
+          priceKes: canonical?.priceKes ?? item.priceKes,
           imageSrc: item.imageSrc,
         },
       })
@@ -120,25 +145,31 @@ function AccessoryCard({ item, index }: AccessoryCardProps) {
           showAltMobile ? "is-alt" : ""
         }`}
       >
-        {/* Default Product Image */}
-        <Image
-          src={item.imageSrc}
-          alt={item.imageAlt}
-          fill
-          sizes="(min-width: 1536px) 340px, (min-width: 1024px) 25vw, 50vw"
-          style={{ objectPosition: item.objectPosition }}
-          className="ny-img-primary object-cover contrast-[1.03] saturate-[1.04]"
-        />
+        <Link
+          href={productHref}
+          aria-label={`View ${item.name} (${item.colorway})`}
+          className="absolute inset-0 z-0 block h-full w-full"
+        >
+          {/* Default Product Image */}
+          <Image
+            src={item.imageSrc}
+            alt={item.imageAlt}
+            fill
+            sizes="(min-width: 1536px) 340px, (min-width: 1024px) 25vw, 50vw"
+            style={{ objectPosition: item.objectPosition }}
+            className="ny-img-primary object-cover contrast-[1.03] saturate-[1.04]"
+          />
 
-        {/* Hover / Alternate View Image */}
-        <Image
-          src={item.hoverImageSrc}
-          alt={item.hoverImageAlt}
-          fill
-          sizes="(min-width: 1536px) 340px, (min-width: 1024px) 25vw, 50vw"
-          style={{ objectPosition: item.hoverObjectPosition }}
-          className="ny-img-secondary object-cover brightness-[1.03] contrast-[1.03] saturate-[1.05]"
-        />
+          {/* Hover / Alternate View Image */}
+          <Image
+            src={item.hoverImageSrc}
+            alt={item.hoverImageAlt}
+            fill
+            sizes="(min-width: 1536px) 340px, (min-width: 1024px) 25vw, 50vw"
+            style={{ objectPosition: item.hoverObjectPosition }}
+            className="ny-img-secondary object-cover brightness-[1.03] contrast-[1.03] saturate-[1.05]"
+          />
+        </Link>
 
         {/* Minimal Top-Left Badge */}
         {item.badge && (
@@ -176,7 +207,7 @@ function AccessoryCard({ item, index }: AccessoryCardProps) {
 
         {/* Quick-Add Strip tailored for One Size headwear */}
         <div
-          className={`ny-quick-tray ny-tray-surface absolute inset-x-0 bottom-0 z-10 px-2.5 py-2.5 sm:px-3 ${
+          className={`ny-quick-tray ny-tray-surface absolute inset-x-0 bottom-0 z-20 px-2.5 py-2.5 sm:px-3 ${
             trayOpen ? "is-open pr-12" : ""
           }`}
         >
@@ -223,7 +254,9 @@ function AccessoryCard({ item, index }: AccessoryCardProps) {
       <div className="mt-2.5 flex flex-col gap-1 sm:mt-3.5 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
         <div className="min-w-0">
           <h3 className="ny-display truncate text-xs font-medium tracking-[0.02em] text-[var(--fg-strong)] sm:text-sm">
-            {item.name}
+            <Link href={productHref} className="hover:underline">
+              {item.name}
+            </Link>
           </h3>
           <div className="mt-0.5 flex items-center gap-1.5 text-[10px] text-[var(--fg-soft)] sm:mt-1 sm:gap-2 sm:text-[11px]">
             <span

@@ -465,3 +465,161 @@ export function serializeShopState(state: ShopFilterState): string {
   const str = params.toString();
   return str ? `?${str}` : "";
 }
+
+/**
+ * Resolves any homepage card (lookbook, jersey, accessory) to its canonical
+ * SHOP_CATALOG / Supabase record so /shop/[slug] links never 404 and
+ * checkout always receives the exact Postgres product_id & weight.
+ */
+export function resolveCanonicalProduct(candidate: {
+  id: string;
+  slug: string;
+  name?: string;
+  colorway?: string;
+  imageSrc?: string;
+}): ShopProduct | undefined {
+  return (
+    SHOP_CATALOG.find((p) => p.slug === candidate.slug) ??
+    SHOP_CATALOG.find((p) => p.id === candidate.id) ??
+    (candidate.imageSrc
+      ? SHOP_CATALOG.find((p) => p.imageSrc === candidate.imageSrc)
+      : undefined) ??
+    (candidate.name && candidate.colorway
+      ? SHOP_CATALOG.find(
+          (p) =>
+            p.name.toLowerCase() === candidate.name!.toLowerCase() &&
+            p.colorway.toLowerCase() === candidate.colorway!.toLowerCase()
+        )
+      : undefined)
+  );
+}
+
+/** Returns sibling colorways of the exact same silhouette (e.g. all 4 047 Jerseys) */
+export function getColorwaySiblings(
+  target: Pick<ShopProduct, "id" | "name" | "category">,
+  catalog: ShopProduct[] = SHOP_CATALOG
+): ShopProduct[] {
+  const siblings = catalog.filter(
+    (p) => p.category === target.category && p.name === target.name
+  );
+  return siblings.length > 1 ? siblings : [];
+}
+
+/**
+ * Content-based "You Might Also Like" recommender.
+ * Prioritizes same category/collection/fit alternatives while excluding already-shown IDs.
+ */
+export function getSimilarPieces(
+  target: Pick<
+    ShopProduct,
+    "id" | "category" | "collection" | "colorFamily" | "fit" | "priceKes" | "tags"
+  >,
+  catalog: ShopProduct[] = SHOP_CATALOG,
+  limit = 4,
+  excludeIds: string[] = []
+): ShopProduct[] {
+  const excluded = new Set([target.id, ...excludeIds]);
+  const targetTags = new Set(target.tags.map((t) => t.toLowerCase()));
+
+  return catalog
+    .filter((p) => !excluded.has(p.id))
+    .map((candidate) => {
+      let score = 0;
+      if (candidate.category === target.category) score += 34;
+      if (candidate.collection === target.collection) score += 22;
+      if (candidate.fit === target.fit) score += 14;
+      // Encourage colorway variety within same silhouette, or color match across silhouettes
+      if (
+        candidate.category === target.category &&
+        candidate.colorFamily !== target.colorFamily
+      ) {
+        score += 10;
+      } else if (
+        candidate.category !== target.category &&
+        candidate.colorFamily === target.colorFamily
+      ) {
+        score += 16;
+      }
+      const priceDiff = Math.abs(candidate.priceKes - target.priceKes);
+      if (priceDiff <= 500) score += 8;
+
+      let sharedTags = 0;
+      for (const tag of candidate.tags) {
+        if (targetTags.has(tag.toLowerCase())) sharedTags++;
+      }
+      score += Math.min(18, sharedTags * 4);
+      score += candidate.popularityScore * 0.14;
+
+      return { candidate, score };
+    })
+    .sort((a, b) => b.score - a.score)
+    .slice(0, limit)
+    .map((entry) => entry.candidate);
+}
+
+// ============================================================================
+// SHARED PERSISTENT WISHLIST STORE (Synced across /shop & /shop/[slug])
+// ============================================================================
+const SAVED_STORAGE_KEY = "ny-saved-v1";
+const EMPTY_SAVED: string[] = [];
+let savedCache: string[] = EMPTY_SAVED;
+let savedHydrated = false;
+const savedListeners = new Set<() => void>();
+
+function hydrateSavedOnce() {
+  if (savedHydrated || typeof window === "undefined") return;
+  savedHydrated = true;
+  try {
+    const raw = window.localStorage.getItem(SAVED_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) savedCache = parsed;
+    }
+  } catch {
+    savedCache = EMPTY_SAVED;
+  }
+
+  window.addEventListener("storage", (e: StorageEvent) => {
+    if (e.key !== SAVED_STORAGE_KEY) return;
+    try {
+      const parsed = e.newValue ? JSON.parse(e.newValue) : EMPTY_SAVED;
+      savedCache = Array.isArray(parsed) ? parsed : EMPTY_SAVED;
+    } catch {
+      savedCache = EMPTY_SAVED;
+    }
+    savedListeners.forEach((cb) => cb());
+  });
+}
+
+export function subscribeSaved(cb: () => void): () => void {
+  hydrateSavedOnce();
+  savedListeners.add(cb);
+  return () => {
+    savedListeners.delete(cb);
+  };
+}
+
+export function getSavedSnapshot(): string[] {
+  hydrateSavedOnce();
+  return savedCache;
+}
+
+export function getSavedServerSnapshot(): string[] {
+  return EMPTY_SAVED;
+}
+
+export function toggleSavedId(id: string): void {
+  hydrateSavedOnce();
+  savedCache = savedCache.includes(id)
+    ? savedCache.filter((x) => x !== id)
+    : [...savedCache, id];
+
+  if (typeof window !== "undefined") {
+    try {
+      window.localStorage.setItem(SAVED_STORAGE_KEY, JSON.stringify(savedCache));
+    } catch {
+      // Ignore storage quota restrictions
+    }
+  }
+  savedListeners.forEach((cb) => cb());
+}

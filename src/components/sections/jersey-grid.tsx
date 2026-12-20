@@ -2,10 +2,13 @@
 
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import { motion, useReducedMotion } from "motion/react";
 import { Check, Eye, Plus, X } from "lucide-react";
 import { FadeIn } from "@/components/motion/fade-in";
+import { StreetArrowUpRightIcon } from "@/components/icons/street-icons";
 import { JERSEY_PRODUCTS, type JerseyProduct } from "@/data/jerseys";
+import { resolveCanonicalProduct } from "@/lib/shop-engine";
 
 export function JerseyGrid() {
   return (
@@ -40,6 +43,16 @@ export function JerseyGrid() {
             <JerseyCard key={jersey.id} jersey={jersey} index={index} />
           ))}
         </div>
+
+        <div className="mt-10 flex justify-center sm:mt-14">
+          <Link
+            href="/shop?cat=jerseys"
+            className="ny-ulink inline-flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-[0.24em] text-[var(--fg-soft)] hover:text-[var(--fg-strong)]"
+          >
+            <span>Explore All 047 Kits</span>
+            <StreetArrowUpRightIcon className="h-3.5 w-3.5" />
+          </Link>
+        </div>
       </div>
     </section>
   );
@@ -58,6 +71,18 @@ function JerseyCard({ jersey, index }: JerseyCardProps) {
   const [added, setAdded] = useState(false);
   const timerRef = useRef<number | null>(null);
 
+  const canonical = resolveCanonicalProduct({
+    id: jersey.id,
+    slug: jersey.slug,
+    name: jersey.name,
+    colorway: jersey.colorway,
+    imageSrc: jersey.imageSrc,
+  });
+
+  const targetId = canonical?.id ?? jersey.id;
+  const targetSlug = canonical?.slug ?? jersey.slug;
+  const productHref = `/shop/${targetSlug}`;
+
   useEffect(() => {
     return () => {
       if (timerRef.current !== null) {
@@ -73,12 +98,12 @@ function JerseyCard({ jersey, index }: JerseyCardProps) {
     window.dispatchEvent(
       new CustomEvent("ny:cart-add", {
         detail: {
-          id: jersey.id,
-          slug: jersey.slug,
-          name: jersey.name,
-          colorway: jersey.colorway,
+          id: targetId,
+          slug: targetSlug,
+          name: canonical?.name ?? jersey.name,
+          colorway: canonical?.colorway ?? jersey.colorway,
           size,
-          priceKes: jersey.priceKes,
+          priceKes: canonical?.priceKes ?? jersey.priceKes,
           imageSrc: jersey.imageSrc,
         },
       })
@@ -115,25 +140,31 @@ function JerseyCard({ jersey, index }: JerseyCardProps) {
           showStyledMobile ? "is-alt" : ""
         }`}
       >
-        {/* Default Product Image */}
-        <Image
-          src={jersey.imageSrc}
-          alt={jersey.imageAlt}
-          fill
-          sizes="(min-width: 1536px) 340px, (min-width: 1024px) 25vw, 50vw"
-          style={{ objectPosition: jersey.objectPosition }}
-          className="ny-img-primary object-cover contrast-[1.03] saturate-[1.04]"
-        />
+        <Link
+          href={productHref}
+          aria-label={`View ${jersey.name} (${jersey.colorway})`}
+          className="absolute inset-0 z-0 block h-full w-full"
+        >
+          {/* Default Product Image */}
+          <Image
+            src={jersey.imageSrc}
+            alt={jersey.imageAlt}
+            fill
+            sizes="(min-width: 1536px) 340px, (min-width: 1024px) 25vw, 50vw"
+            style={{ objectPosition: jersey.objectPosition }}
+            className="ny-img-primary object-cover contrast-[1.03] saturate-[1.04]"
+          />
 
-        {/* Styled On-Model Image (desktop mouse hover or touch toggle) */}
-        <Image
-          src={jersey.styledImageSrc}
-          alt={jersey.styledImageAlt}
-          fill
-          sizes="(min-width: 1536px) 340px, (min-width: 1024px) 25vw, 50vw"
-          style={{ objectPosition: jersey.styledObjectPosition }}
-          className="ny-img-secondary object-cover brightness-[1.04] contrast-[1.04] saturate-[1.06]"
-        />
+          {/* Styled On-Model Image (desktop mouse hover or touch toggle) */}
+          <Image
+            src={jersey.styledImageSrc}
+            alt={jersey.styledImageAlt}
+            fill
+            sizes="(min-width: 1536px) 340px, (min-width: 1024px) 25vw, 50vw"
+            style={{ objectPosition: jersey.styledObjectPosition }}
+            className="ny-img-secondary object-cover brightness-[1.04] contrast-[1.04] saturate-[1.06]"
+          />
+        </Link>
 
         {/* Minimal Top-Left Badge */}
         {jersey.badge && (
@@ -171,7 +202,7 @@ function JerseyCard({ jersey, index }: JerseyCardProps) {
 
         {/* Quick-Size Add Strip */}
         <div
-          className={`ny-quick-tray ny-tray-surface absolute inset-x-0 bottom-0 z-10 px-2.5 py-2.5 sm:px-3 ${
+          className={`ny-quick-tray ny-tray-surface absolute inset-x-0 bottom-0 z-20 px-2.5 py-2.5 sm:px-3 ${
             trayOpen ? "is-open pr-12" : ""
           }`}
         >
@@ -218,7 +249,9 @@ function JerseyCard({ jersey, index }: JerseyCardProps) {
       <div className="mt-2.5 flex flex-col gap-1 sm:mt-3.5 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
         <div className="min-w-0">
           <h3 className="ny-display truncate text-xs font-medium tracking-[0.02em] text-[var(--fg-strong)] sm:text-sm">
-            {jersey.name}
+            <Link href={productHref} className="hover:underline">
+              {jersey.name}
+            </Link>
           </h3>
           <div className="mt-0.5 flex items-center gap-1.5 text-[10px] text-[var(--fg-soft)] sm:mt-1 sm:gap-2 sm:text-[11px]">
             <span
