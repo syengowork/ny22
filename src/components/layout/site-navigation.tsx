@@ -57,102 +57,24 @@ const QUICK_SEARCH_TAGS = [
   "Canvas Tote",
 ];
 
+function isSafeInternalPath(href: string): boolean {
+  return href.startsWith("/") && !href.startsWith("//") && !href.includes("\\");
+}
+
+function isSafeHashAnchor(href: string): boolean {
+  return /^#[a-zA-Z0-9_-]+$/.test(href);
+}
+
 /**
  * Self-contained Suspense wrapper prevents Next.js 16 Cache Components
- * `CLIENT_HOOK_DYNAMIC` blocking-route errors on dynamic segments like `/shop/[slug]`.
+ * `CLIENT_HOOK_DYNAMIC` errors on dynamic segments and avoids flashing
+ * storefront chrome on `/admin` routes.
  */
 export function SiteNavigation() {
   return (
-    <Suspense fallback={<SiteNavigationShell />}>
+    <Suspense fallback={null}>
       <SiteNavigationInner />
     </Suspense>
-  );
-}
-
-/** Static, zero-CLS fallback matching exact header & mobile dock geometry during prerender */
-function SiteNavigationShell() {
-  return (
-    <>
-      <header className="ny-header fixed inset-x-0 top-0 z-50">
-        <div className="ny-header__inner relative mx-auto grid w-full max-w-[1480px] grid-cols-[1fr_auto_1fr] items-center px-[var(--ny-gutter)]">
-          <div className="flex items-center gap-1.5 sm:gap-2.5 lg:gap-4 xl:gap-5">
-            <span className="ny-icon-btn" aria-hidden="true">
-              <StreetMenuIcon className="h-[19px] w-[19px]" />
-            </span>
-            <nav aria-label="Primary navigation" className="hidden items-center gap-4 lg:flex xl:gap-5">
-              <Link
-                href="/explore"
-                className="ny-ulink text-[11px] font-medium uppercase tracking-[0.24em] opacity-75"
-              >
-                Explore
-              </Link>
-              <Link
-                href="/shop"
-                className="ny-ulink text-[11px] font-medium uppercase tracking-[0.24em] opacity-75"
-              >
-                Shop
-              </Link>
-            </nav>
-            <span className="ny-icon-btn" aria-hidden="true">
-              <StreetSearchIcon className="h-[18px] w-[18px]" />
-            </span>
-          </div>
-
-          <Link href="/" aria-label="Nairobi Yetu — Home" className="ny-header__logo justify-self-center">
-            <Image
-              src="/logo.svg"
-              alt="Nairobi Yetu"
-              width={112}
-              height={42}
-              priority
-              unoptimized
-              className="ny-brand-mark h-7 w-auto object-contain sm:h-8 md:h-9"
-            />
-          </Link>
-
-          <div className="flex items-center justify-end gap-1.5 sm:gap-2.5">
-            <span className="ny-icon-btn" aria-hidden="true">
-              <StreetBagIcon className="h-[19px] w-[19px]" />
-            </span>
-            <span className="ny-icon-btn" aria-hidden="true">
-              <StreetThemeIcon className="h-[18px] w-[18px]" />
-            </span>
-          </div>
-        </div>
-      </header>
-
-      <nav aria-label="Mobile quick navigation" className="ny-bottom-nav fixed z-40 lg:hidden">
-        <div className="ny-bottom-nav__bar grid grid-cols-3 items-center">
-          <Link
-            href="/explore"
-            className="flex flex-col items-center justify-center gap-1 py-2 opacity-60"
-          >
-            <StreetExploreIcon className="h-[19px] w-[19px]" />
-            <span className="ny-display text-[9px] font-medium uppercase tracking-[0.22em]">
-              Explore
-            </span>
-          </Link>
-          <Link
-            href="/"
-            className="flex flex-col items-center justify-center gap-1 py-2 opacity-60"
-          >
-            <StreetHomeIcon className="h-[20px] w-[20px]" />
-            <span className="ny-display text-[9px] font-medium uppercase tracking-[0.22em]">
-              Home
-            </span>
-          </Link>
-          <Link
-            href="/shop"
-            className="flex flex-col items-center justify-center gap-1 py-2 opacity-60"
-          >
-            <StreetShopIcon className="h-[19px] w-[19px]" />
-            <span className="ny-display text-[9px] font-medium uppercase tracking-[0.22em]">
-              Shop
-            </span>
-          </Link>
-        </div>
-      </nav>
-    </>
   );
 }
 
@@ -160,6 +82,8 @@ function SiteNavigationInner() {
   const prefersReduced = useReducedMotion();
   const pathname = usePathname() ?? "/";
   const router = useRouter();
+
+  const isAdminRoute = pathname.startsWith("/admin");
 
   const [scrolled, setScrolled] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -211,6 +135,9 @@ function SiteNavigationInner() {
   );
 
   const searchEngineOutput = useMemo(() => {
+    if (isAdminRoute) {
+      return { items: [] as ShopProduct[], totalCount: 0, suggestion: null };
+    }
     const output = runShopEngine(SHOP_CATALOG, {
       ...DEFAULT_FILTER_STATE,
       query,
@@ -220,10 +147,12 @@ function SiteNavigationInner() {
       totalCount: output.products.length,
       suggestion: output.suggestion,
     };
-  }, [query]);
+  }, [isAdminRoute, query]);
 
-  // Listen to global cart events so adding any item reveals the floating Checkout Bar
+  // Listen to global cart events on public storefront routes only
   useEffect(() => {
+    if (isAdminRoute) return;
+
     const onCartAdd = (e: Event) => {
       const detail = (e as CustomEvent<CartAddPayload>).detail;
       if (!detail?.id) return;
@@ -254,11 +183,11 @@ function SiteNavigationInner() {
         window.clearTimeout(justAddedTimerRef.current);
       }
     };
-  }, []);
+  }, [isAdminRoute]);
 
-  // Lock Lenis smooth scroll only when drawer lock state transitions
+  // Lock Lenis smooth scroll only when drawer lock state transitions (always unlock on /admin)
   useEffect(() => {
-    const locked = menuOpen || cartOpen;
+    const locked = !isAdminRoute && (menuOpen || cartOpen);
     if (locked !== prevLockRef.current) {
       prevLockRef.current = locked;
       window.dispatchEvent(new CustomEvent("ny:scroll-lock", { detail: locked }));
@@ -269,33 +198,35 @@ function SiteNavigationInner() {
         window.dispatchEvent(new CustomEvent("ny:scroll-lock", { detail: false }));
       }
     };
-  }, [menuOpen, cartOpen]);
+  }, [isAdminRoute, menuOpen, cartOpen]);
 
   // Move keyboard focus into newly opened drawers
   useEffect(() => {
-    if (!menuOpen) return;
+    if (isAdminRoute || !menuOpen) return;
     const id = window.setTimeout(() => menuCloseRef.current?.focus(), 60);
     return () => window.clearTimeout(id);
-  }, [menuOpen]);
+  }, [isAdminRoute, menuOpen]);
 
   useEffect(() => {
-    if (!cartOpen) return;
+    if (isAdminRoute || !cartOpen) return;
     const id = window.setTimeout(() => cartCloseRef.current?.focus(), 60);
     return () => window.clearTimeout(id);
-  }, [cartOpen]);
+  }, [isAdminRoute, cartOpen]);
 
   // Focus active search input
   useEffect(() => {
-    if (!searchOpen) return;
+    if (isAdminRoute || !searchOpen) return;
     const id = window.setTimeout(() => {
       const isDesktop = window.matchMedia("(min-width: 1024px)").matches;
       (isDesktop ? desktopInputRef.current : mobileInputRef.current)?.focus();
     }, 140);
     return () => window.clearTimeout(id);
-  }, [searchOpen]);
+  }, [isAdminRoute, searchOpen]);
 
   // Lightweight header elevation listener
   useEffect(() => {
+    if (isAdminRoute) return;
+
     const updateScrolled = () => {
       const next = window.scrollY > 36;
       setScrolled((prev) => (prev === next ? prev : next));
@@ -307,10 +238,12 @@ function SiteNavigationInner() {
       window.cancelAnimationFrame(rafId);
       window.removeEventListener("scroll", updateScrolled);
     };
-  }, []);
+  }, [isAdminRoute]);
 
   // Global Escape & browser Back/Forward overlay dismissal
   useEffect(() => {
+    if (isAdminRoute) return;
+
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
       setSearchOpen(false);
@@ -330,11 +263,11 @@ function SiteNavigationInner() {
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("popstate", onPopState);
     };
-  }, []);
+  }, [isAdminRoute]);
 
   // Scoped outside-click dismissal active only while search is open
   useEffect(() => {
-    if (!searchOpen) return;
+    if (isAdminRoute || !searchOpen) return;
 
     const onPointerDown = (e: PointerEvent) => {
       const target = e.target as Node;
@@ -349,7 +282,10 @@ function SiteNavigationInner() {
 
     document.addEventListener("pointerdown", onPointerDown);
     return () => document.removeEventListener("pointerdown", onPointerDown);
-  }, [searchOpen]);
+  }, [isAdminRoute, searchOpen]);
+
+  // Never render storefront chrome over /admin or /admin/login
+  if (isAdminRoute) return null;
 
   const toggleTheme = () => {
     const root = document.documentElement;
@@ -382,7 +318,7 @@ function SiteNavigationInner() {
       return;
     }
 
-    if (href.startsWith("/")) {
+    if (isSafeInternalPath(href)) {
       if (href === pathname) {
         window.scrollTo({ top: 0, behavior: prefersReduced ? "auto" : "smooth" });
       } else {
@@ -391,12 +327,13 @@ function SiteNavigationInner() {
       return;
     }
 
-    if (pathname !== "/") {
-      router.push(`/${href}`);
-      return;
+    if (isSafeHashAnchor(href)) {
+      if (pathname !== "/") {
+        router.push(`/${href}`);
+        return;
+      }
+      window.dispatchEvent(new CustomEvent("ny:scroll-to", { detail: href }));
     }
-
-    window.dispatchEvent(new CustomEvent("ny:scroll-to", { detail: href }));
   };
 
   const handleSearchSubmit = (e: FormEvent<HTMLFormElement>) => {

@@ -1,8 +1,9 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { Suspense, useEffect, useRef, useState, type FormEvent } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { FadeIn } from "@/components/motion/fade-in";
 import {
   StreetArrowUpIcon,
@@ -67,18 +68,42 @@ const SOCIAL_LINKS = [
   },
 ];
 
+/**
+ * Self-contained Suspense wrapper
+ */
 export function SiteFooter() {
+  return (
+    <Suspense fallback={null}>
+      <SiteFooterInner />
+    </Suspense>
+  );
+}
+
+function SiteFooterInner() {
+  const pathname = usePathname() ?? "/";
   const [email, setEmail] = useState("");
   const [joined, setJoined] = useState(false);
+  const scrollFallbackTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (scrollFallbackTimerRef.current !== null) {
+        window.clearTimeout(scrollFallbackTimerRef.current);
+      }
+    };
+  }, []);
+
+  if (pathname.startsWith("/admin")) return null;
 
   const handleSubscribe = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (!email.trim()) return;
+    const cleaned = email.trim().toLowerCase();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(cleaned)) return;
     setJoined(true);
     setEmail("");
   };
 
-  /** Works reliably on every page — Home, Shop, Explore, Checkout & Legal routes */
+  /** Works reliably on every storefront route — Home, Shop, Explore, Checkout & Legal */
   const scrollToTop = () => {
     const prefersReduced = window.matchMedia(
       "(prefers-reduced-motion: reduce)"
@@ -93,15 +118,18 @@ export function SiteFooter() {
 
       window.dispatchEvent(new CustomEvent("ny:scroll-to", { detail: target }));
 
-      // Safety fallback if Lenis is paused or ignores a non-hash target
       const startY = window.scrollY;
-      window.setTimeout(() => {
+      if (scrollFallbackTimerRef.current !== null) {
+        window.clearTimeout(scrollFallbackTimerRef.current);
+      }
+      scrollFallbackTimerRef.current = window.setTimeout(() => {
         if (window.scrollY >= startY - 4 && window.scrollY > 0) {
           window.scrollTo({
             top: 0,
             behavior: prefersReduced ? "auto" : "smooth",
           });
         }
+        scrollFallbackTimerRef.current = null;
       }, 140);
       return;
     }
@@ -242,6 +270,7 @@ export function SiteFooter() {
                 id="ny-drop-email"
                 type="email"
                 required
+                autoComplete="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder={

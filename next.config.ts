@@ -6,6 +6,14 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   images: {
+    remotePatterns: [
+    {
+      protocol: "https",
+      hostname: "uggrzfddboqtmllibnuo.supabase.co",
+      pathname: "/storage/v1/object/public/**",
+    },
+  ],
+  
     formats: ["image/avif", "image/webp"],
     minimumCacheTTL: 60 * 60 * 24 * 30,
   },
